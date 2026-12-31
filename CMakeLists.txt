@@ -109,6 +109,8 @@ add_library(sasset_core STATIC
     include/sunset/asset/Guid.h
     include/sunset/asset/Importer.h
     include/sunset/asset/Meta.h
+    include/sunset/asset/Messages.def
+    include/sunset/asset/Text.h
     include/sunset/asset/Version.h
     src/AssetDatabase.cpp
     src/Artifact.cpp
@@ -116,6 +118,7 @@ add_library(sasset_core STATIC
     src/Guid.cpp
     src/Importer.cpp
     src/Meta.cpp
+    src/Text.cpp
 )
 add_library(SunsetAsset::core ALIAS sasset_core)
 set_target_properties(sasset_core PROPERTIES EXPORT_NAME core OUTPUT_NAME SunsetAssetCore)

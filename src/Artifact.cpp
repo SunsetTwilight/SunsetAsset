@@ -2,6 +2,7 @@
 //  src/Artifact.cpp
 // ============================================================
 #include "sunset/asset/Artifact.h"
+#include "sunset/asset/Text.h"
 
 #include <fstream>
 
@@ -104,7 +105,7 @@ namespace Sunset::Asset
 	{
 		std::string bytes;
 		if (!readFile(path, bytes)) {
-			if (error) { *error = "読めません: " + pathToUtf8(path); }
+			if (error) { *error = assetText(Msg::ReadFailedPath, pathToUtf8(path)); }
 			return false;
 		}
 		return parse(std::move(bytes), error);
@@ -118,7 +119,7 @@ namespace Sunset::Asset
 		Cursor c { m_bytes };
 		uint32_t count = 0;
 		if (!parseHeader(c, m_header) || !c.get(count)) {
-			if (error) { *error = "キャッシュの形が違います (目印か版)"; }
+			if (error) { *error = assetText(Msg::CacheFormat); }
 			return false;
 		}
 		for (uint32_t i = 0; i < count; ++i) {
@@ -131,7 +132,7 @@ namespace Sunset::Asset
 				tagOk = tagOk && c.get(t);
 			}
 			if (!tagOk || !c.get(reserved) || !c.get(size) || m_bytes.size() - c.pos < size) {
-				if (error) { *error = "チャンクが途中で切れています"; }
+				if (error) { *error = assetText(Msg::ChunkCut); }
 				return false;
 			}
 			ch.offset = c.pos;

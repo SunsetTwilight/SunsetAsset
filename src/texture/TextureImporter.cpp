@@ -2,6 +2,7 @@
 //  src/texture/TextureImporter.cpp
 // ============================================================
 #include "sunset/asset/texture/Texture.h"
+#include "sunset/asset/Text.h"
 
 #include <stb_image.h>
 
@@ -26,7 +27,7 @@ namespace Sunset::Asset
 			{
 				std::string bytes;
 				if (!readFile(ctx.source, bytes)) {
-					return diag.error("読めません"), false;
+					return diag.error(assetText(Msg::ReadFailed)), false;
 				}
 				Texture tex;
 				std::string error;
@@ -51,7 +52,7 @@ namespace Sunset::Asset
 		stbi_uc* pixels = stbi_load_from_memory(static_cast<const stbi_uc*>(data), static_cast<int>(size), &w, &h, &comp, 4);
 		if (!pixels) {
 			if (error) {
-				*error = std::string("画像を読めません: ") + (stbi_failure_reason() ? stbi_failure_reason() : "不明");
+				*error = assetText(Msg::ImageReadFailed, stbi_failure_reason() ? std::string(stbi_failure_reason()) : assetText(Msg::UnknownReason));
 			}
 			return false;
 		}
@@ -81,14 +82,14 @@ namespace Sunset::Asset
 			t.srgb     = j.value("srgb", true);
 			const auto px = in.find(k_Pixels);
 			if (px.size() != static_cast<size_t>(t.width) * t.height * 4) {
-				if (error) { *error = "テクスチャの画素の大きさが合いません"; }
+				if (error) { *error = assetText(Msg::TextureSize); }
 				return false;
 			}
 			t.rgba.assign(reinterpret_cast<const uint8_t*>(px.data()), reinterpret_cast<const uint8_t*>(px.data()) + px.size());
 			out = std::move(t);
 			return true;
 		} catch (const std::exception& e) {
-			if (error) { *error = std::string("テクスチャの情報を読めません: ") + e.what(); }
+			if (error) { *error = assetText(Msg::TextureInfoFailed, e.what()); }
 			return false;
 		}
 	}
@@ -100,7 +101,7 @@ namespace Sunset::Asset
 			return false;
 		}
 		if (reader.header().importer != "texture") {
-			if (error) { *error = "テクスチャのキャッシュではありません (" + reader.header().importer + ")"; }
+			if (error) { *error = assetText(Msg::NotTextureCache, reader.header().importer); }
 			return false;
 		}
 		return readTexture(reader, out, error);

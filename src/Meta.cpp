@@ -2,6 +2,7 @@
 //  src/Meta.cpp
 // ============================================================
 #include "sunset/asset/Meta.h"
+#include "sunset/asset/Text.h"
 
 namespace Sunset::Asset
 {
@@ -42,21 +43,21 @@ namespace Sunset::Asset
 	{
 		const size_t before = diag.errors.size();
 		if (!json.is_object()) {
-			return diag.error("(root): オブジェクトが必要です"), false;
+			return diag.error("(root): " + assetText(Msg::ObjectRequired)), false;
 		}
 		AssetMeta m;
 		bool hasId = false;
 		for (const auto& [key, v] : json.items()) {
 			if (key == "version") {
 				if (!v.is_number_integer()) {
-					diag.error("version: 整数が必要です");
+					diag.error("version: " + assetText(Msg::IntegerRequired));
 				} else if ((m.version = v.get<int>()) > k_MetaVersion) {
-					diag.warn("version: 新しい形式の .meta です。知らない項目は無視します");
+					diag.warn("version: " + assetText(Msg::NewerMeta));
 				}
 			} else if (key == "id") {
 				const auto g = v.is_string() ? Guid::parse(v.get<std::string>()) : std::nullopt;
 				if (!g || g->isNull()) {
-					diag.error("id: 16 進 32 文字の ID が必要です");
+					diag.error("id: " + assetText(Msg::GuidRequired));
 				} else {
 					m.id = *g;
 					hasId = true;
@@ -65,29 +66,29 @@ namespace Sunset::Asset
 				if (v.is_string() && !v.get<std::string>().empty()) {
 					m.importer = v.get<std::string>();
 				} else {
-					diag.error("importer: 取り込みの名前が必要です");
+					diag.error("importer: " + assetText(Msg::ImporterRequired));
 				}
 			} else if (key == "settings") {
 				if (v.is_object()) {
 					m.settings = v;
 				} else {
-					diag.error("settings: オブジェクトが必要です");
+					diag.error("settings: " + assetText(Msg::ObjectRequired));
 				}
 			} else if (key == "source") {
 				if (v.is_string()) {
 					m.source = v.get<std::string>();
 				} else if (!v.is_null()) {
-					diag.error("source: 文字列が必要です");
+					diag.error("source: " + assetText(Msg::StringRequired));
 				}
 			} else {
-				diag.warn(key + ": 知らないキーなので無視します");
+				diag.warn(key + ": " + assetText(Msg::UnknownKey));
 			}
 		}
 		if (!hasId && diag.errors.size() == before) {
-			diag.error("id: ありません");
+			diag.error("id: " + assetText(Msg::NotPresent));
 		}
 		if (m.importer.empty() && diag.errors.size() == before) {
-			diag.error("importer: ありません");
+			diag.error("importer: " + assetText(Msg::NotPresent));
 		}
 		if (diag.errors.size() != before) {
 			return false;
@@ -100,7 +101,7 @@ namespace Sunset::Asset
 	{
 		std::string text;
 		if (!readFile(metaFile, text)) {
-			return diag.error("読めません: " + pathToUtf8(metaFile)), false;
+			return diag.error(assetText(Msg::ReadFailedPath, pathToUtf8(metaFile))), false;
 		}
 		Json json;
 		try {

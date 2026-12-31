@@ -1,0 +1,102 @@
+// ============================================================
+//  sunset/asset/Messages.def
+//
+//  メッセージのテーブル: SASSET_MESSAGE(ID, 日本語, 英語)。使い方は Text.h。
+//  ・値は {} (順番) か {0} {1} (番号)。{ と } の文字は {{ と }}
+//  ・「場所: 」の前置き (アセットのパスや .meta のキー) は文に入れず、コードで前につなげる
+// ============================================================
+
+// ---- ファイル ----
+SASSET_MESSAGE(ReadFailed,          "読めません", "Could not read the file")
+SASSET_MESSAGE(ReadFailedPath,      "読めません: {}", "Could not read {}")
+SASSET_MESSAGE(WriteFailed,         "書き込めません: {}", "Could not write {}")
+SASSET_MESSAGE(ReplaceFailed,       "置き換えに失敗しました: {}", "Could not replace {}")
+
+// ---- .meta ----
+SASSET_MESSAGE(ObjectRequired,      "オブジェクトが必要です", "an object is required")
+SASSET_MESSAGE(IntegerRequired,     "整数が必要です", "an integer is required")
+SASSET_MESSAGE(StringRequired,      "文字列が必要です", "a string is required")
+SASSET_MESSAGE(GuidRequired,        "16 進 32 文字の ID が必要です", "an ID of 32 hexadecimal digits is required")
+SASSET_MESSAGE(ImporterRequired,    "取り込みの名前が必要です", "an importer name is required")
+SASSET_MESSAGE(NotPresent,          "ありません", "missing")
+SASSET_MESSAGE(NewerMeta,           "新しい形式の .meta です。知らない項目は無視します", "This .meta has a newer format. Unknown items are ignored")
+SASSET_MESSAGE(UnknownKey,          "知らないキーなので無視します", "ignored, because the key is unknown")
+
+// ---- キャッシュ ----
+SASSET_MESSAGE(CacheFormat,         "キャッシュの形が違います (目印か版)", "The cache has a different format (signature or version)")
+SASSET_MESSAGE(ChunkCut,            "チャンクが途中で切れています", "A chunk is cut off")
+
+// ---- アセットの一覧 ----
+SASSET_MESSAGE(FolderReadFailed,    "アセットのフォルダを読めません: {} ({})", "Could not read the asset folder: {} ({})")
+SASSET_MESSAGE(MetaCreateFailed,    ".meta を作れません: {}", "Could not create the .meta: {}")
+SASSET_MESSAGE(UnknownImporter,     "知らない取り込み ({})", "Unknown importer ({})")
+SASSET_MESSAGE(ExternalMissing,     "外部のファイルが見つかりません: {}", "The external file was not found: {}")
+SASSET_MESSAGE(OnlyMetaLeft,        "ファイルがありません (.meta だけが残っています)", "The file does not exist (only the .meta is left)")
+SASSET_MESSAGE(DuplicateId,         "ID {} が {} と重なっていたので、新しい ID を付けました", "Assigned a new ID, because ID {} was also used by {}")
+SASSET_MESSAGE(DuplicateIdKept,     "ID が重なっていますが、.meta を書き直せません: {}", "The ID is a duplicate, but the .meta could not be rewritten: {}")
+SASSET_MESSAGE(SourceMissing,       "元のファイルがありません", "The source file does not exist")
+SASSET_MESSAGE(CacheWriteFailed,    "キャッシュを書けません: {}", "Could not write the cache: {}")
+SASSET_MESSAGE(ScanFirst,           "先に scan してください", "Call scan first")
+SASSET_MESSAGE(FileMissing,         "ファイルがありません: {}", "The file does not exist: {}")
+SASSET_MESSAGE(UnsupportedFile,     "取り込めない種類のファイルです: {}", "This type of file cannot be imported: {}")
+SASSET_MESSAGE(NameExists,          "同じ名前があります: {}", "The name already exists: {}")
+
+// ---- glTF ----
+SASSET_MESSAGE(GltfTooShort,        "データが短すぎます", "The data is too short")
+SASSET_MESSAGE(GltfNotGltf,         "glTF ではありません", "Not a glTF file")
+SASSET_MESSAGE(GltfBadJson,         "JSON が正しくありません", "The JSON is invalid")
+SASSET_MESSAGE(GltfBadGltf,         "glTF の形が正しくありません", "The glTF structure is invalid")
+SASSET_MESSAGE(GltfBadOptions,      "オプションが正しくありません", "The options are invalid")
+SASSET_MESSAGE(GltfReferenceMissing, "参照しているファイルがありません", "A referenced file does not exist")
+SASSET_MESSAGE(GltfIoError,         "読み込みに失敗しました", "Reading failed")
+SASSET_MESSAGE(GltfOutOfMemory,     "メモリが足りません", "Out of memory")
+SASSET_MESSAGE(GltfLegacy,          "glTF 1.0 は扱えません (2.0 にしてください)", "glTF 1.0 is not supported (use 2.0)")
+SASSET_MESSAGE(GltfBuffer,          "glTF のバッファ: {}", "glTF buffer: {}")
+SASSET_MESSAGE(GltfValidate,        "glTF の検証: {}", "glTF validation: {}")
+SASSET_MESSAGE(GltfReadFailed,      "glTF を読めません", "Could not read the glTF")
+SASSET_MESSAGE(SkipNotTriangles,    "三角形でない primitive は飛ばします", "Skipped a primitive that is not made of triangles")
+SASSET_MESSAGE(SkipNoPosition,      "位置のない primitive は飛ばします", "Skipped a primitive without positions")
+SASSET_MESSAGE(NoNormals,           "法線がない primitive があります (0 のまま。モデルを書き出すときに法線を付けてください)", "A primitive has no normals (left as 0; include normals when you export the model)")
+
+// ---- モデル ----
+SASSET_MESSAGE(NoMesh,              "メッシュがありません", "There is no mesh")
+SASSET_MESSAGE(NotModelCache,       "モデルのキャッシュではありません ({})", "Not a model cache ({})")
+SASSET_MESSAGE(ModelJsonMissing,    "モデルの構造 (MJSN) がありません", "The model structure (MJSN) is missing")
+SASSET_MESSAGE(ModelJsonFailed,     "モデルの構造 (MJSN) を読めません: {}", "Could not read the model structure (MJSN): {}")
+SASSET_MESSAGE(ModelArrayBroken,    "モデルの配列 (MBIN) が壊れています", "The model arrays (MBIN) are corrupted")
+SASSET_MESSAGE(FbxReadFailed,       "FBX / OBJ を読めません: {}", "Could not read the FBX / OBJ: {}")
+
+// ---- PMX ----
+SASSET_MESSAGE(PmxNotPmx,           "PMX ではありません (先頭が 'PMX ' でない)", "Not a PMX file (it does not start with 'PMX ')")
+SASSET_MESSAGE(PmxHeader,           "PMX のヘッダーが壊れています", "The PMX header is corrupted")
+SASSET_MESSAGE(PmxExtraUv,          "PMX の追加 UV の数が不正です", "The number of additional UVs in the PMX is invalid")
+SASSET_MESSAGE(PmxVertexCount,      "PMX の頂点の数が不正です", "The number of vertices in the PMX is invalid")
+SASSET_MESSAGE(PmxWeightType,       "PMX の頂点 {} の重みの種類が不正です ({})", "The weight type of PMX vertex {} is invalid ({})")
+SASSET_MESSAGE(PmxSdef,             "SDEF の頂点 {} 個を BDEF2 で近似しました", "Approximated the SDEF vertices ({}) with BDEF2")
+SASSET_MESSAGE(PmxQdef,             "QDEF の頂点 {} 個を BDEF4 で近似しました", "Approximated the QDEF vertices ({}) with BDEF4")
+SASSET_MESSAGE(PmxFaceCount,        "PMX の面の数が不正です", "The number of faces in the PMX is invalid")
+SASSET_MESSAGE(PmxMaterialFaces,    "PMX の材質 {} の面の数が不正です", "The number of faces of PMX material {} is invalid")
+SASSET_MESSAGE(PmxMaterialCut,      "PMX の材質が途中で切れています", "The PMX materials are cut off")
+SASSET_MESSAGE(PmxBoneCut,          "PMX の骨が途中で切れています", "The PMX bones are cut off")
+SASSET_MESSAGE(PmxMorph,            "PMX のモーフ {} が不正です", "PMX morph {} is invalid")
+SASSET_MESSAGE(PmxMorphCut,         "PMX のモーフが途中で切れています", "The PMX morphs are cut off")
+SASSET_MESSAGE(PmxPhysicsCut,       "PMX の表示枠 / 剛体 / ジョイントが途中で切れています (読めたところまで使います)", "The PMX display frames / rigid bodies / joints are cut off (using what could be read)")
+
+// ---- PMD ----
+SASSET_MESSAGE(PmdNotPmd,           "PMD ではありません (先頭が 'Pmd' でない)", "Not a PMD file (it does not start with 'Pmd')")
+SASSET_MESSAGE(PmdVertexCount,      "PMD の頂点の数が不正です", "The number of vertices in the PMD is invalid")
+SASSET_MESSAGE(PmdFaceCount,        "PMD の面の数が不正です", "The number of faces in the PMD is invalid")
+SASSET_MESSAGE(PmdFace,             "PMD の面が不正です", "A face in the PMD is invalid")
+SASSET_MESSAGE(PmdMaterialFaces,    "PMD の材質 {} の面の数が不正です", "The number of faces of PMD material {} is invalid")
+SASSET_MESSAGE(PmdMaterialCut,      "PMD の材質が途中で切れています", "The PMD materials are cut off")
+SASSET_MESSAGE(PmdBoneCut,          "PMD の骨 / IK が途中で切れています", "The PMD bones / IK are cut off")
+SASSET_MESSAGE(PmdMorph,            "PMD の表情 {} が不正です", "PMD expression {} is invalid")
+SASSET_MESSAGE(PmdMorphCut,         "PMD の表情が途中で切れています", "The PMD expressions are cut off")
+SASSET_MESSAGE(PmdExtensionCut,     "PMD の拡張 (英語名 / トゥーン / 剛体 / ジョイント) が途中で切れています (読めたところまで使います)", "The PMD extensions (English names / toon / rigid bodies / joints) are cut off (using what could be read)")
+
+// ---- テクスチャ ----
+SASSET_MESSAGE(ImageReadFailed,     "画像を読めません: {}", "Could not read the image: {}")
+SASSET_MESSAGE(UnknownReason,       "不明", "unknown")
+SASSET_MESSAGE(TextureSize,         "テクスチャの画素の大きさが合いません", "The size of the texture pixels does not match")
+SASSET_MESSAGE(TextureInfoFailed,   "テクスチャの情報を読めません: {}", "Could not read the texture information: {}")
+SASSET_MESSAGE(NotTextureCache,     "テクスチャのキャッシュではありません ({})", "Not a texture cache ({})")

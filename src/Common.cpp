@@ -2,6 +2,7 @@
 //  src/Common.cpp
 // ============================================================
 #include "sunset/asset/Common.h"
+#include "sunset/asset/Text.h"
 
 #include <fstream>
 #include <sstream>
@@ -50,14 +51,14 @@ namespace Sunset::Asset
 		{
 			std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
 			if (!f || !f.write(data.data(), static_cast<std::streamsize>(data.size()))) {
-				if (error) { *error = "書き込めません: " + pathToUtf8(tmp); }
+				if (error) { *error = assetText(Msg::WriteFailed, pathToUtf8(tmp)); }
 				return false;
 			}
 		}
 		fs::rename(tmp, path, ec);
 		if (ec) {
 			fs::remove(tmp, ec);
-			if (error) { *error = "置き換えに失敗しました: " + pathToUtf8(path); }
+			if (error) { *error = assetText(Msg::ReplaceFailed, pathToUtf8(path)); }
 			return false;
 		}
 		return true;

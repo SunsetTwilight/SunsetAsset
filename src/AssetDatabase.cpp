@@ -2,6 +2,7 @@
 //  src/AssetDatabase.cpp
 // ============================================================
 #include "sunset/asset/AssetDatabase.h"
+#include "sunset/asset/Text.h"
 
 #include <algorithm>
 #include <map>
@@ -46,7 +47,7 @@ namespace Sunset::Asset
 			}
 		}
 		if (ec) {
-			diag.error("アセットのフォルダを読めません: " + pathToUtf8(m_root) + " (" + ec.message() + ")");
+			diag.error(assetText(Msg::FolderReadFailed, pathToUtf8(m_root), ec.message()));
 		}
 
 		// 取り込める拡張子のファイルで .meta のないものに、.meta を作る
@@ -64,7 +65,7 @@ namespace Sunset::Asset
 				metas.emplace(rel + ".meta", mp);
 				++result.created;
 			} else {
-				diag.error(rel + ": .meta を作れません: " + error);
+				diag.error(rel + ": " + assetText(Msg::MetaCreateFailed, error));
 			}
 		}
 
@@ -80,10 +81,10 @@ namespace Sunset::Asset
 			r.missing = !fs::is_regular_file(r.source, ec);
 			r.importer = m_registry.byName(r.meta.importer);
 			if (!r.importer) {
-				diag.warn(r.path + ": 知らない取り込み (" + r.meta.importer + ")");
+				diag.warn(r.path + ": " + assetText(Msg::UnknownImporter, r.meta.importer));
 			}
 			if (r.missing) {
-				diag.warn(r.path + (r.meta.external() ? ": 外部のファイルが見つかりません: " + r.meta.source : ": ファイルがありません (.meta だけが残っています)"));
+				diag.warn(r.path + ": " + (r.meta.external() ? assetText(Msg::ExternalMissing, r.meta.source) : assetText(Msg::OnlyMetaLeft)));
 			}
 
 			// 同じ ID: 先に見つかった (パスの順で前の) ものを残し、後のものに新しい ID を付ける
@@ -93,9 +94,9 @@ namespace Sunset::Asset
 				std::string error;
 				if (writeMeta(mp, r.meta, &error)) {
 					++result.reIded;
-					diag.warn(r.path + ": ID " + old.toString() + " が " + m_records[m_byId[old]].path + " と重なっていたので、新しい ID を付けました");
+					diag.warn(r.path + ": " + assetText(Msg::DuplicateId, old.toString(), m_records[m_byId[old]].path));
 				} else {
-					diag.error(r.path + ": ID が重なっていますが、.meta を書き直せません: " + error);
+					diag.error(r.path + ": " + assetText(Msg::DuplicateIdKept, error));
 					continue;
 				}
 			}
@@ -155,10 +156,10 @@ namespace Sunset::Asset
 	{
 		artifact = artifactPath(cacheDir, r.id);
 		if (!r.importer) {
-			return diag.error(r.path + ": 知らない取り込み (" + r.meta.importer + ")"), false;
+			return diag.error(r.path + ": " + assetText(Msg::UnknownImporter, r.meta.importer)), false;
 		}
 		if (r.missing) {
-			return diag.error(r.path + ": 元のファイルがありません"), false;
+			return diag.error(r.path + ": " + assetText(Msg::SourceMissing)), false;
 		}
 		if (upToDate(r, cacheDir)) {
 			return true;
@@ -167,7 +168,7 @@ namespace Sunset::Asset
 		ArtifactHeader header = currentHeader(r, *r.importer);
 		std::string bytes;
 		if (!readFile(r.source, bytes)) {
-			return diag.error(r.path + ": 読めません: " + pathToUtf8(r.source)), false;
+			return diag.error(r.path + ": " + assetText(Msg::ReadFailedPath, pathToUtf8(r.source))), false;
 		}
 		header.sourceHash = hash64(bytes);
 		bytes.clear();
@@ -187,7 +188,7 @@ namespace Sunset::Asset
 		}
 		std::string error;
 		if (!writer.write(artifact, header, &error)) {
-			return diag.error(r.path + ": キャッシュを書けません: " + error), false;
+			return diag.error(r.path + ": " + assetText(Msg::CacheWriteFailed, error)), false;
 		}
 		return true;
 	}
@@ -195,19 +196,19 @@ namespace Sunset::Asset
 	bool AssetDatabase::linkExternal(const fs::path& external, const std::string& metaName, Guid& id, std::string& error) const
 	{
 		if (m_root.empty()) {
-			return error = "先に scan してください", false;
+			return error = assetText(Msg::ScanFirst), false;
 		}
 		std::error_code ec;
 		if (!fs::is_regular_file(external, ec)) {
-			return error = "ファイルがありません: " + pathToUtf8(external), false;
+			return error = assetText(Msg::FileMissing, pathToUtf8(external)), false;
 		}
 		const Importer* imp = m_registry.forFile(external);
 		if (!imp) {
-			return error = "取り込めない種類のファイルです: " + pathToUtf8(external.filename()), false;
+			return error = assetText(Msg::UnsupportedFile, pathToUtf8(external.filename())), false;
 		}
 		const fs::path mp = metaPathFor(m_root / pathFromUtf8(metaName));
 		if (fs::exists(mp, ec) || fs::exists(assetPathForMeta(mp), ec)) {
-			return error = "同じ名前があります: " + metaName, false;
+			return error = assetText(Msg::NameExists, metaName), false;
 		}
 		AssetMeta m;
 		m.id       = Guid::generate();

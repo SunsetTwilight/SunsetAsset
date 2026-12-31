@@ -10,6 +10,7 @@
 // ============================================================
 #include "ModelFormats.h"
 #include "MeshBuilder.h"
+#include "sunset/asset/Text.h"
 
 #include <ufbx.h>
 
@@ -47,7 +48,7 @@ namespace Sunset::Asset::Detail
 			if (!scene) {
 				char buf[512];
 				ufbx_format_error(buf, sizeof(buf), &error);
-				diag.error(std::string("FBX / OBJ を読めません: ") + buf);
+				diag.error(assetText(Msg::FbxReadFailed, buf));
 			}
 			return scene;
 		}

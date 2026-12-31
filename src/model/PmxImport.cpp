@@ -17,6 +17,7 @@
 // ============================================================
 #include "MeshBuilder.h"
 #include "ModelFormats.h"
+#include "sunset/asset/Text.h"
 
 #include <algorithm>
 #include <array>
@@ -235,19 +236,19 @@ namespace Sunset::Asset::Detail
 			Reader r { reinterpret_cast<const uint8_t*>(data.data()), data.size() };
 			const Conv cv { scale };
 			if (r.bytes(4) != "PMX ") {
-				return diag.error("PMX ではありません (先頭が 'PMX ' でない)"), false;
+				return diag.error(assetText(Msg::PmxNotPmx)), false;
 			}
 			const float version = r.get<float>();
 			const uint8_t globalsCount = r.get<uint8_t>();
 			std::vector<uint8_t> g(std::max<size_t>(globalsCount, 8), 0);
 			for (size_t i = 0; i < globalsCount; ++i) { g[i] = r.get<uint8_t>(); }
 			if (!r.ok || globalsCount < 8) {
-				return diag.error("PMX のヘッダーが壊れています"), false;
+				return diag.error(assetText(Msg::PmxHeader)), false;
 			}
 			const bool utf8 = g[0] == 1;
 			const int  addUv = g[1], vSize = g[2], tSize = g[3], mSize = g[4], bSize = g[5], morphSize = g[6], rSize = g[7];
 			if (addUv > 4) {
-				return diag.error("PMX の追加 UV の数が不正です"), false;
+				return diag.error(assetText(Msg::PmxExtraUv)), false;
 			}
 			auto text = [&]() -> std::string {
 				const int32_t len = r.get<int32_t>();
@@ -263,7 +264,7 @@ namespace Sunset::Asset::Detail
 			// ---- 頂点 ----
 			const int32_t vcount = r.get<int32_t>();
 			if (!r.ok || vcount < 0 || static_cast<size_t>(vcount) > data.size()) {
-				return diag.error("PMX の頂点の数が不正です"), false;
+				return diag.error(assetText(Msg::PmxVertexCount)), false;
 			}
 			MeshBuilder mb(true, addUv >= 1, false, true);
 			std::vector<std::array<float, 4>> extraUv;   // 追加 UV 1 (uv1 に使う xy 以外も extras には入れない)
@@ -302,19 +303,19 @@ namespace Sunset::Asset::Detail
 					break;
 				}
 				default:
-					return diag.error("PMX の頂点 " + std::to_string(i) + " の重みの種類が不正です (" + std::to_string(type) + ")"), false;
+					return diag.error(assetText(Msg::PmxWeightType, i, type)), false;
 				}
 				pickWeights(w, v.joints, v.weights);
 				r.get<float>();   // 輪郭線の太さ
 				mb.add(v, static_cast<uint32_t>(i), false);
 			}
-			if (sdefCount) { diag.warn("SDEF の頂点 " + std::to_string(sdefCount) + " 個を BDEF2 で近似しました"); }
-			if (qdefCount) { diag.warn("QDEF の頂点 " + std::to_string(qdefCount) + " 個を BDEF4 で近似しました"); }
+			if (sdefCount) { diag.warn(assetText(Msg::PmxSdef, sdefCount)); }
+			if (qdefCount) { diag.warn(assetText(Msg::PmxQdef, qdefCount)); }
 
 			// ---- 面 (三角形の向きを入れ替える) ----
 			const int32_t icount = r.get<int32_t>();
 			if (!r.ok || icount < 0 || icount % 3 != 0) {
-				return diag.error("PMX の面の数が不正です"), false;
+				return diag.error(assetText(Msg::PmxFaceCount)), false;
 			}
 			std::vector<uint32_t> faces(static_cast<size_t>(icount));
 			for (auto& f : faces) {
@@ -368,7 +369,7 @@ namespace Sunset::Asset::Detail
 				const std::string memo = text();
 				const int32_t surfaceCount = r.get<int32_t>();
 				if (!r.ok || surfaceCount < 0 || offset + static_cast<uint32_t>(surfaceCount) > static_cast<uint32_t>(icount)) {
-					return diag.error("PMX の材質 " + std::to_string(i) + " の面の数が不正です"), false;
+					return diag.error(assetText(Msg::PmxMaterialFaces, i)), false;
 				}
 
 				s.baseColor   = { diffuse[0], diffuse[1], diffuse[2], diffuse[3] };
@@ -400,7 +401,7 @@ namespace Sunset::Asset::Detail
 				}
 			}
 			if (!r.ok) {
-				return diag.error("PMX の材質が途中で切れています"), false;
+				return diag.error(assetText(Msg::PmxMaterialCut)), false;
 			}
 
 			// ---- 骨 ----
@@ -457,7 +458,7 @@ namespace Sunset::Asset::Detail
 				bones.push_back(std::move(b));
 			}
 			if (!r.ok) {
-				return diag.error("PMX の骨が途中で切れています"), false;
+				return diag.error(assetText(Msg::PmxBoneCut)), false;
 			}
 
 			// ---- モーフ ----
@@ -470,7 +471,7 @@ namespace Sunset::Asset::Detail
 				const uint8_t type  = r.get<uint8_t>();
 				const int32_t count = r.get<int32_t>();
 				if (!r.ok || type > 10 || count < 0) {
-					return diag.error("PMX のモーフ " + std::to_string(i) + " が不正です"), false;
+					return diag.error(assetText(Msg::PmxMorph, i)), false;
 				}
 				if (type == 1) {
 					MorphTarget mt;
@@ -531,7 +532,7 @@ namespace Sunset::Asset::Detail
 				otherMorphs.push_back(std::move(om));
 			}
 			if (!r.ok) {
-				return diag.error("PMX のモーフが途中で切れています"), false;
+				return diag.error(assetText(Msg::PmxMorphCut)), false;
 			}
 			mmd["morphs"] = std::move(otherMorphs);
 
@@ -600,7 +601,7 @@ namespace Sunset::Asset::Detail
 				return true;
 			};
 			if (r.pos < r.n && !optional()) {
-				diag.warn("PMX の表示枠 / 剛体 / ジョイントが途中で切れています (読めたところまで使います)");
+				diag.warn(assetText(Msg::PmxPhysicsCut));
 			}
 
 			// ---- まとめる ----
@@ -620,7 +621,7 @@ namespace Sunset::Asset::Detail
 			Reader r { reinterpret_cast<const uint8_t*>(data.data()), data.size() };
 			const Conv cv { scale };
 			if (r.bytes(3) != "Pmd") {
-				return diag.error("PMD ではありません (先頭が 'Pmd' でない)"), false;
+				return diag.error(assetText(Msg::PmdNotPmd)), false;
 			}
 			const float version = r.get<float>();
 			const std::string name = sjisToUtf8(r.bytes(20)), comment = sjisToUtf8(r.bytes(256));
@@ -628,7 +629,7 @@ namespace Sunset::Asset::Detail
 
 			const uint32_t vcount = r.get<uint32_t>();
 			if (!r.ok || static_cast<size_t>(vcount) * 38 > data.size()) {
-				return diag.error("PMD の頂点の数が不正です"), false;
+				return diag.error(assetText(Msg::PmdVertexCount)), false;
 			}
 			MeshBuilder mb(true, false, false, true);
 			for (uint32_t i = 0; i < vcount && r.ok; ++i) {
@@ -647,7 +648,7 @@ namespace Sunset::Asset::Detail
 			}
 			const uint32_t icount = r.get<uint32_t>();
 			if (!r.ok || icount % 3 != 0 || static_cast<size_t>(icount) * 2 > data.size()) {
-				return diag.error("PMD の面の数が不正です"), false;
+				return diag.error(assetText(Msg::PmdFaceCount)), false;
 			}
 			std::vector<uint32_t> faces(icount);
 			for (auto& f : faces) {
@@ -655,7 +656,7 @@ namespace Sunset::Asset::Detail
 				if (f >= vcount) { r.ok = false; }
 			}
 			if (!r.ok) {
-				return diag.error("PMD の面が不正です"), false;
+				return diag.error(assetText(Msg::PmdFace)), false;
 			}
 			for (size_t i = 0; i + 2 < faces.size(); i += 3) {
 				mb.index(faces[i]);
@@ -679,7 +680,7 @@ namespace Sunset::Asset::Detail
 				const uint32_t faceCount = r.get<uint32_t>();
 				const std::string texField = slashes(sjisToUtf8(r.bytes(20)));
 				if (!r.ok || offset + faceCount > icount) {
-					return diag.error("PMD の材質 " + std::to_string(i) + " の面の数が不正です"), false;
+					return diag.error(assetText(Msg::PmdMaterialFaces, i)), false;
 				}
 				// "tex.bmp*sphere.sph" の形 (スフィアだけのこともある)
 				std::string texFile, sphereFile;
@@ -723,7 +724,7 @@ namespace Sunset::Asset::Detail
 				}
 			}
 			if (!r.ok) {
-				return diag.error("PMD の材質が途中で切れています"), false;
+				return diag.error(assetText(Msg::PmdMaterialCut)), false;
 			}
 
 			// ---- 骨 ----
@@ -759,7 +760,7 @@ namespace Sunset::Asset::Detail
 			}
 			mmd["ik"] = std::move(iks);
 			if (!r.ok) {
-				return diag.error("PMD の骨 / IK が途中で切れています"), false;
+				return diag.error(assetText(Msg::PmdBoneCut)), false;
 			}
 
 			// ---- 表情 (頂点モーフ。0 番は base: 絶対位置の頂点の番号の表) ----
@@ -771,7 +772,7 @@ namespace Sunset::Asset::Detail
 				const uint32_t count = r.get<uint32_t>();
 				const uint8_t  type  = r.get<uint8_t>();
 				if (!r.ok || static_cast<size_t>(count) * 16 > data.size() - r.pos) {
-					return diag.error("PMD の表情 " + std::to_string(i) + " が不正です"), false;
+					return diag.error(assetText(Msg::PmdMorph, i)), false;
 				}
 				if (type == 0 && baseIndices.empty()) {
 					for (uint32_t k = 0; k < count; ++k) {
@@ -796,7 +797,7 @@ namespace Sunset::Asset::Detail
 				mesh.morphs.push_back(std::move(mt));
 			}
 			if (!r.ok) {
-				return diag.error("PMD の表情が途中で切れています"), false;
+				return diag.error(assetText(Msg::PmdMorphCut)), false;
 			}
 
 			// ---- 以降は省略できる部分 (表示枠、英語名、トゥーン、剛体、ジョイント)。切れていたらそこまで ----
@@ -875,7 +876,7 @@ namespace Sunset::Asset::Detail
 				return true;
 			};
 			if (r.pos < r.n && !optional()) {
-				diag.warn("PMD の拡張 (英語名 / トゥーン / 剛体 / ジョイント) が途中で切れています (読めたところまで使います)");
+				diag.warn(assetText(Msg::PmdExtensionCut));
 			}
 
 			// トゥーン: 材質の番号 → ファイル名 (表がなければ MMD の共有の toon01〜10.bmp)
@@ -909,7 +910,7 @@ namespace Sunset::Asset::Detail
 		{
 			std::string data;
 			if (!readFile(file, data)) {
-				return diag.error("読めません: " + pathToUtf8(file)), false;
+				return diag.error(assetText(Msg::ReadFailedPath, pathToUtf8(file))), false;
 			}
 			return isPmd(file) ? readPmd(data, out, diag, scale, refs) : readPmx(data, out, diag, scale, refs);
 		}

@@ -7,6 +7,7 @@
 // ============================================================
 #include "ModelFormats.h"
 #include "MeshBuilder.h"
+#include "sunset/asset/Text.h"
 
 #include <cgltf.h>
 
@@ -42,19 +43,19 @@ namespace Sunset::Asset::Detail
 			std::free(data);
 		}
 
-		const char* resultText(cgltf_result r)
+		std::string resultText(cgltf_result r)
 		{
 			switch (r) {
-			case cgltf_result_data_too_short:   return "データが短すぎます";
-			case cgltf_result_unknown_format:   return "glTF ではありません";
-			case cgltf_result_invalid_json:     return "JSON が正しくありません";
-			case cgltf_result_invalid_gltf:     return "glTF の形が正しくありません";
-			case cgltf_result_invalid_options:  return "オプションが正しくありません";
-			case cgltf_result_file_not_found:   return "参照しているファイルがありません";
-			case cgltf_result_io_error:         return "読み込みに失敗しました";
-			case cgltf_result_out_of_memory:    return "メモリが足りません";
-			case cgltf_result_legacy_gltf:      return "glTF 1.0 は扱えません (2.0 にしてください)";
-			default:                            return "読めません";
+			case cgltf_result_data_too_short:   return assetText(Msg::GltfTooShort);
+			case cgltf_result_unknown_format:   return assetText(Msg::GltfNotGltf);
+			case cgltf_result_invalid_json:     return assetText(Msg::GltfBadJson);
+			case cgltf_result_invalid_gltf:     return assetText(Msg::GltfBadGltf);
+			case cgltf_result_invalid_options:  return assetText(Msg::GltfBadOptions);
+			case cgltf_result_file_not_found:   return assetText(Msg::GltfReferenceMissing);
+			case cgltf_result_io_error:         return assetText(Msg::GltfIoError);
+			case cgltf_result_out_of_memory:    return assetText(Msg::GltfOutOfMemory);
+			case cgltf_result_legacy_gltf:      return assetText(Msg::GltfLegacy);
+			default:                            return assetText(Msg::ReadFailed);
 			}
 		}
 
@@ -131,7 +132,7 @@ namespace Sunset::Asset::Detail
 			options.file.release = releaseCallback;
 			std::string bytes;
 			if (!readFile(file, bytes)) {
-				return diag.error("読めません"), false;
+				return diag.error(assetText(Msg::ReadFailed)), false;
 			}
 			cgltf_result r = cgltf_parse(&options, bytes.data(), bytes.size(), &scope.data);
 			if (r != cgltf_result_success) {
@@ -139,11 +140,11 @@ namespace Sunset::Asset::Detail
 			}
 			r = cgltf_load_buffers(&options, scope.data, pathToUtf8(file).c_str());
 			if (r != cgltf_result_success) {
-				return diag.error(std::string("glTF のバッファ: ") + resultText(r)), false;
+				return diag.error(assetText(Msg::GltfBuffer, resultText(r))), false;
 			}
 			r = cgltf_validate(scope.data);
 			if (r != cgltf_result_success) {
-				return diag.error(std::string("glTF の検証: ") + resultText(r)), false;
+				return diag.error(assetText(Msg::GltfValidate, resultText(r))), false;
 			}
 			return true;
 		}
@@ -216,7 +217,7 @@ namespace Sunset::Asset::Detail
 			for (cgltf_size p = 0; p < gm.primitives_count; ++p) {
 				const cgltf_primitive& prim = gm.primitives[p];
 				if (prim.type != cgltf_primitive_type_triangles) {
-					diag.warn(mesh.name + ": 三角形でない primitive は飛ばします");
+					diag.warn(mesh.name + ": " + assetText(Msg::SkipNotTriangles));
 					continue;
 				}
 				const cgltf_accessor *pos = nullptr, *nor = nullptr, *uv0 = nullptr, *uv1 = nullptr, *col = nullptr, *jnt = nullptr, *wgt = nullptr;
@@ -239,7 +240,7 @@ namespace Sunset::Asset::Detail
 					}
 				}
 				if (!pos) {
-					diag.warn(mesh.name + ": 位置のない primitive は飛ばします");
+					diag.warn(mesh.name + ": " + assetText(Msg::SkipNoPosition));
 					continue;
 				}
 				const uint32_t first = static_cast<uint32_t>(mb.sources().size());
@@ -283,7 +284,7 @@ namespace Sunset::Asset::Detail
 				prims.push_back({ first, static_cast<uint32_t>(vcount), &prim });
 				targetCount = std::max(targetCount, static_cast<size_t>(prim.targets_count));
 				if (!nor) {
-					diag.warn(mesh.name + ": 法線がない primitive があります (0 のまま。モデルを書き出すときに法線を付けてください)");
+					diag.warn(mesh.name + ": " + assetText(Msg::NoNormals));
 				}
 			}
 			mb.finish(mesh);
@@ -371,7 +372,7 @@ namespace Sunset::Asset::Detail
 		options.file.release = releaseCallback;
 		std::string bytes;
 		if (!readFile(file, bytes) || cgltf_parse(&options, bytes.data(), bytes.size(), &scope.data) != cgltf_result_success) {
-			return diag.error("glTF を読めません"), out;
+			return diag.error(assetText(Msg::GltfReadFailed)), out;
 		}
 		auto add = [&](const char* uri) {
 			if (!uri || std::strncmp(uri, "data:", 5) == 0) { return; }

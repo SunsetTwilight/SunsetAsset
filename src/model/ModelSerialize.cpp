@@ -6,6 +6,7 @@
 //    MBIN  配列を並べたもの。MJSN に (先頭からの位置, 要素の数) を書く。位置は 4 バイトに揃える
 // ============================================================
 #include "sunset/asset/model/Model.h"
+#include "sunset/asset/Text.h"
 
 #include <cmath>
 #include <cstring>
@@ -154,7 +155,7 @@ namespace Sunset::Asset
 	{
 		const auto js = in.find(k_Json);
 		if (js.empty()) {
-			if (error) { *error = "モデルの構造 (MJSN) がありません"; }
+			if (error) { *error = assetText(Msg::ModelJsonMissing); }
 			return false;
 		}
 		Json j;
@@ -224,13 +225,13 @@ namespace Sunset::Asset
 				m.meshes.push_back(std::move(mesh));
 			}
 			if (!blob.ok) {
-				if (error) { *error = "モデルの配列 (MBIN) が壊れています"; }
+				if (error) { *error = assetText(Msg::ModelArrayBroken); }
 				return false;
 			}
 			out = std::move(m);
 			return true;
 		} catch (const std::exception& e) {
-			if (error) { *error = std::string("モデルの構造 (MJSN) を読めません: ") + e.what(); }
+			if (error) { *error = assetText(Msg::ModelJsonFailed, e.what()); }
 			return false;
 		}
 	}

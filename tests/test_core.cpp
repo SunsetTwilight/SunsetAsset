@@ -3,6 +3,7 @@
 // ============================================================
 #include <doctest/doctest.h>
 #include "sunset/asset/AssetDatabase.h"
+#include "sunset/asset/Text.h"
 
 #include <chrono>
 #include <fstream>
@@ -280,4 +281,14 @@ TEST_CASE("データベース: 重なった ID、残った .meta、外部の参�
 	fs::remove_all(root);
 	fs::remove_all(work);
 	fs::remove_all(cache);
+}
+
+TEST_CASE("メッセージの言語: 日本語、英語、ID と値")
+{
+	CHECK(assetText(Msg::UnknownImporter, "x") == "知らない取り込み (x)");
+	setTextMode(TextMode::English);
+	CHECK(assetText(Msg::PmxWeightType, 3, 9) == "The weight type of PMX vertex 3 is invalid (9)");
+	setTextMode(TextMode::Encoded);
+	CHECK(assetText(Msg::GltfBuffer, assetText(Msg::GltfOutOfMemory)) == "\x02" "asset.GltfBuffer" "\x1f\x02" "asset.GltfOutOfMemory" "\x03\x03");
+	setTextMode(TextMode::Japanese);
 }

@@ -2,6 +2,7 @@
 //  src/model/ModelImporter.cpp
 // ============================================================
 #include "sunset/asset/model/ModelImporter.h"
+#include "sunset/asset/Text.h"
 
 #include "MeshBuilder.h"
 #include "ModelFormats.h"
@@ -71,7 +72,7 @@ namespace Sunset::Asset
 					applyScale(model, scale);
 				}
 				if (model.meshes.empty()) {
-					diag.warn("メッシュがありません");
+					diag.warn(assetText(Msg::NoMesh));
 				}
 				writeModel(model, out);
 				return true;
@@ -99,7 +100,7 @@ namespace Sunset::Asset
 			return false;
 		}
 		if (reader.header().importer != "model") {
-			if (error) { *error = "モデルのキャッシュではありません (" + reader.header().importer + ")"; }
+			if (error) { *error = assetText(Msg::NotModelCache, reader.header().importer); }
 			return false;
 		}
 		return readModel(reader, out, error);
