@@ -36,8 +36,9 @@ TEST_CASE("GUID: 作る、文字列にする、読む")
 TEST_CASE("GUID: 重ならない、並べられる、ハッシュにできる")
 {
 	std::unordered_set<Guid> set;
-	for (int i = 0; i < 10000; ++i)
+	for (int i = 0; i < 10000; ++i) {
 		set.insert(Guid::generate());
+	}
 	CHECK(set.size() == 10000);
 	Guid lo, hi;
 	hi.bytes[0] = 1;

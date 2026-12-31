@@ -26,7 +26,7 @@ struct Bytes
 	Bytes& text(const std::u16string& s)
 	{
 		put<int32_t>(static_cast<int32_t>(s.size() * 2));
-		for (char16_t c : s) put<uint16_t>(static_cast<uint16_t>(c));
+		for (char16_t c : s) { put<uint16_t>(static_cast<uint16_t>(c)); }
 		return *this;
 	}
 	Bytes& fixed(const std::string& s, size_t n) { std::string t = s; t.resize(n, '\0'); b += t; return *this; }
@@ -54,7 +54,7 @@ std::string makePmx(int8_t toonB = 0)
 	w.raw("PMX ").f(2.0f);
 	w.put<uint8_t>(8);
 	const uint8_t g[8] = { 0, 1, 1, 1, 1, 1, 1, 1 };   // UTF-16、追加 UV 1、番号はすべて 1 バイト
-	for (uint8_t x : g) w.put(x);
+	for (uint8_t x : g) { w.put(x); }
 	w.text(u"テスト").text(u"test").text(u"comment").text(u"");
 	// 頂点
 	w.put<int32_t>(4);
@@ -67,7 +67,7 @@ std::string makePmx(int8_t toonB = 0)
 	vtx(1, 0, 3, 0, 1);     w.put<uint8_t>(3).put<int8_t>(0).put<int8_t>(1).f(0.6f).f3(0, 0, 0).f3(0, 0, 0).f3(0, 0, 0).f(1.0f);
 	// 面: (0, 1, 2) と (0, 2, 3)
 	w.put<int32_t>(6);
-	for (int i : { 0, 1, 2, 0, 2, 3 }) w.put<uint8_t>(static_cast<uint8_t>(i));
+	for (int i : { 0, 1, 2, 0, 2, 3 }) { w.put<uint8_t>(static_cast<uint8_t>(i)); }
 	// テクスチャ
 	w.put<int32_t>(2).text(u"tex\\a.png").text(u"sph\\s.sph");
 	// 材質 A: 両面 + 輪郭線、テクスチャ 0、スフィア 1 (乗算)、共有トゥーン 3
@@ -129,7 +129,7 @@ std::string makePmd()
 	w.fixed("a", 20).put<uint32_t>(1).put<uint8_t>(1).put<uint32_t>(0).f3(0, 0, 1);
 	// 表示、英語名なし、トゥーン (2 番は "toonX.bmp")、剛体 0、ジョイント 0
 	w.put<uint8_t>(0).put<uint8_t>(0).put<uint32_t>(0).put<uint8_t>(0);
-	for (int i = 0; i < 10; ++i) w.fixed(i == 2 ? "toonX.bmp" : "", 100);
+	for (int i = 0; i < 10; ++i) { w.fixed(i == 2 ? "toonX.bmp" : "", 100); }
 	w.put<uint32_t>(0).put<uint32_t>(0);
 	return w.b;
 }
@@ -147,8 +147,7 @@ Model importFile(const fs::path& root, const fs::path& cache, const char* name, 
 	f.db.scan(root, diag);
 	const AssetRecord* r = f.db.findByPath(name);
 	REQUIRE(r);
-	if (!settings.is_null())
-	{
+	if (!settings.is_null()) {
 		AssetMeta m = r->meta;
 		m.settings = settings;
 		REQUIRE(writeMeta(r->metaFile, m));
@@ -303,8 +302,9 @@ TEST_CASE("MMD: PMD を読む (Shift_JIS、重み、テクスチャとスフィ�
 	CHECK(mesh.positions[3] == doctest::Approx(0.8f));
 	CHECK(mesh.positions[8] == doctest::Approx(-0.4f));
 	// 頂点 1: 骨 0 が 25%、骨 1 が 75% (重みの大きい順に並ぶ)
-	for (int k = 0; k < 2; ++k)
+	for (int k = 0; k < 2; ++k) {
 		CHECK(mesh.weights[4 + k] == doctest::Approx(mesh.joints[4 + k] == 0 ? 0.25f : 0.75f));
+	}
 	CHECK(mesh.joints[4] != mesh.joints[5]);
 	CHECK(mesh.indices == std::vector<uint32_t>{ 0, 2, 1 });
 	REQUIRE(m.slots.size() == 1);

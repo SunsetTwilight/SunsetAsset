@@ -26,8 +26,9 @@ void putString(std::string& out, const std::string& s)
 
 void align8(std::string& out)
 {
-	while (out.size() % 8 != 0)
+	while (out.size() % 8 != 0) {
 		out.push_back('\0');
+	}
 }
 
 // 読み取り位置を進めながら読む (足りなければ false)
@@ -39,7 +40,7 @@ struct Cursor
 	template<typename T>
 	bool get(T& v)
 	{
-		if (bytes.size() - pos < sizeof(T)) return false;
+		if (bytes.size() - pos < sizeof(T)) { return false; }
 		std::memcpy(&v, bytes.data() + pos, sizeof(T));
 		pos += sizeof(T);
 		return true;
@@ -47,7 +48,7 @@ struct Cursor
 	bool getString(std::string& s)
 	{
 		uint32_t n = 0;
-		if (!get(n) || bytes.size() - pos < n) return false;
+		if (!get(n) || bytes.size() - pos < n) { return false; }
 		s.assign(bytes.data() + pos, n);
 		pos += n;
 		return true;
@@ -71,9 +72,10 @@ std::string serializeHeader(const ArtifactHeader& h)
 bool parseHeader(Cursor& c, ArtifactHeader& h)
 {
 	char magic[4] = {};
-	for (char& m : magic)
-		if (!c.get(m)) return false;
-	if (std::memcmp(magic, k_Magic, 4) != 0) return false;
+	for (char& m : magic) {
+		if (!c.get(m)) { return false; }
+	}
+	if (std::memcmp(magic, k_Magic, 4) != 0) { return false; }
 	return c.get(h.containerVersion) && h.containerVersion == k_ArtifactVersion && c.getString(h.importer) && c.get(h.importerVersion)
 	    && c.get(h.sourceSize) && c.get(h.sourceTime) && c.get(h.sourceHash) && c.get(h.settingsHash);
 }
@@ -83,8 +85,7 @@ std::string ArtifactWriter::serialize(const ArtifactHeader& header) const
 {
 	std::string out = serializeHeader(header);
 	put<uint32_t>(out, static_cast<uint32_t>(m_chunks.size()));
-	for (const Chunk& c : m_chunks)
-	{
+	for (const Chunk& c : m_chunks) {
 		align8(out);
 		out.append(c.tag.data(), 4);
 		put<uint32_t>(out, 0);   // 予約 (8 バイトに揃える)
@@ -102,9 +103,8 @@ bool ArtifactWriter::write(const std::filesystem::path& path, const ArtifactHead
 bool ArtifactReader::open(const std::filesystem::path& path, std::string* error)
 {
 	std::string bytes;
-	if (!readFile(path, bytes))
-	{
-		if (error) *error = "読めません: " + pathToUtf8(path);
+	if (!readFile(path, bytes)) {
+		if (error) { *error = "読めません: " + pathToUtf8(path); }
 		return false;
 	}
 	return parse(std::move(bytes), error);
@@ -117,23 +117,21 @@ bool ArtifactReader::parse(std::string bytes, std::string* error)
 	m_header = {};
 	Cursor c { m_bytes };
 	uint32_t count = 0;
-	if (!parseHeader(c, m_header) || !c.get(count))
-	{
-		if (error) *error = "キャッシュの形が違います (目印か版)";
+	if (!parseHeader(c, m_header) || !c.get(count)) {
+		if (error) { *error = "キャッシュの形が違います (目印か版)"; }
 		return false;
 	}
-	for (uint32_t i = 0; i < count; ++i)
-	{
+	for (uint32_t i = 0; i < count; ++i) {
 		c.align8();
 		Chunk ch {};
 		uint32_t reserved = 0;
 		uint64_t size = 0;
 		bool tagOk = true;
-		for (char& t : ch.tag)
+		for (char& t : ch.tag) {
 			tagOk = tagOk && c.get(t);
-		if (!tagOk || !c.get(reserved) || !c.get(size) || m_bytes.size() - c.pos < size)
-		{
-			if (error) *error = "チャンクが途中で切れています";
+		}
+		if (!tagOk || !c.get(reserved) || !c.get(size) || m_bytes.size() - c.pos < size) {
+			if (error) { *error = "チャンクが途中で切れています"; }
 			return false;
 		}
 		ch.offset = c.pos;
@@ -147,8 +145,9 @@ bool ArtifactReader::parse(std::string bytes, std::string* error)
 bool ArtifactReader::readHeader(const std::filesystem::path& path, ArtifactHeader& out)
 {
 	std::ifstream f(path, std::ios::binary);
-	if (!f)
+	if (!f) {
 		return false;
+	}
 	std::string bytes(4096, '\0');   // ヘッダーは取り込みの名前の分だけで、4 KiB に収まる
 	f.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
 	bytes.resize(static_cast<size_t>(f.gcount()));
@@ -158,9 +157,11 @@ bool ArtifactReader::readHeader(const std::filesystem::path& path, ArtifactHeade
 
 std::span<const char> ArtifactReader::find(ChunkTag tag) const
 {
-	for (const Chunk& c : m_chunks)
-		if (c.tag == tag)
+	for (const Chunk& c : m_chunks) {
+		if (c.tag == tag) {
 			return { m_bytes.data() + c.offset, c.size };
+		}
+	}
 	return {};
 }
 } // namespace sunset::asset

@@ -39,8 +39,7 @@ struct std::hash<sunset::asset::Guid>
 	size_t operator()(const sunset::asset::Guid& g) const noexcept
 	{
 		uint64_t a = 0, b = 0;
-		for (int i = 0; i < 8; ++i)
-		{
+		for (int i = 0; i < 8; ++i) {
 			a = (a << 8) | g.bytes[static_cast<size_t>(i)];
 			b = (b << 8) | g.bytes[static_cast<size_t>(i + 8)];
 		}

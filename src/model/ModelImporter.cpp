@@ -24,21 +24,25 @@ bool isMmd(const std::filesystem::path& p)  { const std::string e = lowerExt(p);
 
 void applyScale(Model& m, float s)
 {
-	if (s == 1.0f)
+	if (s == 1.0f) {
 		return;
-	for (auto& mesh : m.meshes)
-	{
-		for (float& v : mesh.positions) v *= s;
-		for (auto& mt : mesh.morphs)
-			for (float& v : mt.positions) v *= s;
+	}
+	for (auto& mesh : m.meshes) {
+		for (float& v : mesh.positions) { v *= s; }
+		for (auto& mt : mesh.morphs) {
+			for (float& v : mt.positions) { v *= s; }
+		}
 		detail::computeBounds(mesh);
 	}
-	for (auto& n : m.nodes)
-		for (float& v : n.translation) v *= s;
+	for (auto& n : m.nodes) {
+		for (float& v : n.translation) { v *= s; }
+	}
 	// 逆バインド行列 (骨の空間 ← メッシュの空間) は、平行移動の成分だけが単位を持つ
-	for (auto& skin : m.skins)
-		for (size_t j = 0; j + 15 < skin.inverseBind.size(); j += 16)
-			for (size_t k = 12; k < 15; ++k) skin.inverseBind[j + k] *= s;
+	for (auto& skin : m.skins) {
+		for (size_t j = 0; j + 15 < skin.inverseBind.size(); j += 16) {
+			for (size_t k = 12; k < 15; ++k) { skin.inverseBind[j + k] *= s; }
+		}
+	}
 	detail::computeModelBounds(m);
 }
 
@@ -57,22 +61,27 @@ public:
 		const bool  mmd   = isMmd(ctx.source);
 		const bool  ok    = mmd ? detail::importMmd(ctx.source, model, diag, scale)
 		                  : isGltf(ctx.source) ? detail::importGltf(ctx.source, model, diag) : detail::importUfbx(ctx.source, model, diag);
-		if (!ok)
+		if (!ok) {
 			return false;
-		if (!ctx.settings.value("generateTangents", true))
-			for (auto& mesh : model.meshes) mesh.tangents.clear();
-		if (!mmd)   // PMX / PMD は読むときに単位と一緒に掛けている (extras の剛体なども)
+		}
+		if (!ctx.settings.value("generateTangents", true)) {
+			for (auto& mesh : model.meshes) { mesh.tangents.clear(); }
+		}
+		if (!mmd) {   // PMX / PMD は読むときに単位と一緒に掛けている (extras の剛体なども)
 			applyScale(model, scale);
-		if (model.meshes.empty())
+		}
+		if (model.meshes.empty()) {
 			diag.warn("メッシュがありません");
+		}
 		writeModel(model, out);
 		return true;
 	}
 
 	std::vector<std::string> referencedFiles(const std::filesystem::path& source, Diagnostics& diag) const override
 	{
-		if (isMmd(source))
+		if (isMmd(source)) {
 			return detail::mmdReferencedFiles(source, diag);
+		}
 		return isGltf(source) ? detail::gltfReferencedFiles(source, diag) : detail::ufbxReferencedFiles(source, diag);
 	}
 };
@@ -86,11 +95,11 @@ std::unique_ptr<Importer> makeModelImporter()
 bool loadModel(const std::filesystem::path& artifact, Model& out, std::string* error)
 {
 	ArtifactReader reader;
-	if (!reader.open(artifact, error))
+	if (!reader.open(artifact, error)) {
 		return false;
-	if (reader.header().importer != "model")
-	{
-		if (error) *error = "モデルのキャッシュではありません (" + reader.header().importer + ")";
+	}
+	if (reader.header().importer != "model") {
+		if (error) { *error = "モデルのキャッシュではありません (" + reader.header().importer + ")"; }
 		return false;
 	}
 	return readModel(reader, out, error);

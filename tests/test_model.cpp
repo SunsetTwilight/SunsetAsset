@@ -39,21 +39,20 @@ struct GltfBuilder
 	template<typename T>
 	int add(const std::vector<T>& data, const char* type, int componentType, size_t count, bool minmax = false)
 	{
-		while (bin.size() % 4) bin.push_back('\0');
+		while (bin.size() % 4) { bin.push_back('\0'); }
 		const size_t offset = bin.size();
 		bin.append(reinterpret_cast<const char*>(data.data()), data.size() * sizeof(T));
 		views.push_back({ { "buffer", 0 }, { "byteOffset", offset }, { "byteLength", data.size() * sizeof(T) } });
 		Json acc = { { "bufferView", views.size() - 1 }, { "componentType", componentType }, { "count", count }, { "type", type } };
-		if (minmax)   // POSITION は min / max が必須
-		{
+		if (minmax) {   // POSITION は min / max が必須
 			Json lo = Json::array({ 1e9, 1e9, 1e9 }), hi = Json::array({ -1e9, -1e9, -1e9 });
-			for (size_t i = 0; i < count; ++i)
-				for (size_t k = 0; k < 3; ++k)
-				{
+			for (size_t i = 0; i < count; ++i) {
+				for (size_t k = 0; k < 3; ++k) {
 					const double v = static_cast<double>(data[i * 3 + k]);
 					lo[k] = std::min(lo[k].get<double>(), v);
 					hi[k] = std::max(hi[k].get<double>(), v);
 				}
+			}
 			acc["min"] = lo;
 			acc["max"] = hi;
 		}
@@ -254,8 +253,9 @@ TEST_CASE("モデル: glTF を取り込む (ノード、サブメッシュ、ス
 	REQUIRE(m.skins.size() == 1);
 	CHECK(m.skins[0].joints == std::vector<int32_t>{ 2, 3 });
 	CHECK(m.skins[0].inverseBind[16 + 12] == doctest::Approx(-1.0f));
-	for (size_t v = 0; v < mesh.vertexCount; ++v)
+	for (size_t v = 0; v < mesh.vertexCount; ++v) {
 		CHECK(sumWeights(mesh, v) == doctest::Approx(1.0f));
+	}
 	CHECK(mesh.weights[3 * 4] == doctest::Approx(1.0f));
 
 	// モーフ: 四角形の頂点 0 / 1 だけが Z に 0.5、三角形の頂点は 0
@@ -311,12 +311,12 @@ TEST_CASE("モデル: FBX (ASCII) を取り込む。cm を m に変換し、マ�
 	CHECK(slot.baseColor[1] == doctest::Approx(0.0f));
 	// ノードの平行移動も m に (200 cm → 2 m)
 	bool found = false;
-	for (const auto& n : m.nodes)
-		if (n.mesh == 0)
-		{
+	for (const auto& n : m.nodes) {
+		if (n.mesh == 0) {
 			found = true;
 			CHECK(n.name == "Quad");
 		}
+	}
 	CHECK(found);
 	CHECK(m.boundsMax[0] == doctest::Approx(3.0f).epsilon(1e-4));
 

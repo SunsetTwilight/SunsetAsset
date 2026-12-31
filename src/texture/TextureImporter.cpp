@@ -25,12 +25,14 @@ public:
 	bool import(const ImportContext& ctx, ArtifactWriter& out, Diagnostics& diag) const override
 	{
 		std::string bytes;
-		if (!readFile(ctx.source, bytes))
+		if (!readFile(ctx.source, bytes)) {
 			return diag.error("読めません"), false;
+		}
 		Texture tex;
 		std::string error;
-		if (!decodeImage(bytes.data(), bytes.size(), tex, &error))
+		if (!decodeImage(bytes.data(), bytes.size(), tex, &error)) {
 			return diag.error(error), false;
+		}
 		tex.srgb = ctx.settings.value("srgb", true);
 		writeTexture(tex, out);
 		return true;
@@ -47,9 +49,10 @@ bool decodeImage(const void* data, size_t size, Texture& out, std::string* error
 {
 	int w = 0, h = 0, comp = 0;
 	stbi_uc* pixels = stbi_load_from_memory(static_cast<const stbi_uc*>(data), static_cast<int>(size), &w, &h, &comp, 4);
-	if (!pixels)
-	{
-		if (error) *error = std::string("画像を読めません: ") + (stbi_failure_reason() ? stbi_failure_reason() : "不明");
+	if (!pixels) {
+		if (error) {
+			*error = std::string("画像を読めません: ") + (stbi_failure_reason() ? stbi_failure_reason() : "不明");
+		}
 		return false;
 	}
 	out.width    = static_cast<uint32_t>(w);
@@ -69,8 +72,7 @@ void writeTexture(const Texture& t, ArtifactWriter& out)
 bool readTexture(const ArtifactReader& in, Texture& out, std::string* error)
 {
 	const auto info = in.find(k_Info);
-	try
-	{
+	try {
 		const Json j = Json::parse(std::string_view(info.data(), info.size()));
 		Texture t;
 		t.width    = j.at("width").get<uint32_t>();
@@ -78,18 +80,15 @@ bool readTexture(const ArtifactReader& in, Texture& out, std::string* error)
 		t.channels = j.value("channels", 4u);
 		t.srgb     = j.value("srgb", true);
 		const auto px = in.find(k_Pixels);
-		if (px.size() != static_cast<size_t>(t.width) * t.height * 4)
-		{
-			if (error) *error = "テクスチャの画素の大きさが合いません";
+		if (px.size() != static_cast<size_t>(t.width) * t.height * 4) {
+			if (error) { *error = "テクスチャの画素の大きさが合いません"; }
 			return false;
 		}
 		t.rgba.assign(reinterpret_cast<const uint8_t*>(px.data()), reinterpret_cast<const uint8_t*>(px.data()) + px.size());
 		out = std::move(t);
 		return true;
-	}
-	catch (const std::exception& e)
-	{
-		if (error) *error = std::string("テクスチャの情報を読めません: ") + e.what();
+	} catch (const std::exception& e) {
+		if (error) { *error = std::string("テクスチャの情報を読めません: ") + e.what(); }
 		return false;
 	}
 }
@@ -97,11 +96,11 @@ bool readTexture(const ArtifactReader& in, Texture& out, std::string* error)
 bool loadTexture(const std::filesystem::path& artifact, Texture& out, std::string* error)
 {
 	ArtifactReader reader;
-	if (!reader.open(artifact, error))
+	if (!reader.open(artifact, error)) {
 		return false;
-	if (reader.header().importer != "texture")
-	{
-		if (error) *error = "テクスチャのキャッシュではありません (" + reader.header().importer + ")";
+	}
+	if (reader.header().importer != "texture") {
+		if (error) { *error = "テクスチャのキャッシュではありません (" + reader.header().importer + ")"; }
 		return false;
 	}
 	return readTexture(reader, out, error);

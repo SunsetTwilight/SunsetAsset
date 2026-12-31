@@ -30,8 +30,9 @@ std::string genericUtf8(const fs::path& p)
 bool readFile(const fs::path& path, std::string& out)
 {
 	std::ifstream f(path, std::ios::binary);
-	if (!f)
+	if (!f) {
 		return false;
+	}
 	std::ostringstream ss;
 	ss << f.rdbuf();
 	out = ss.str();
@@ -41,23 +42,22 @@ bool readFile(const fs::path& path, std::string& out)
 bool writeFileAtomic(const fs::path& path, const std::string& data, std::string* error)
 {
 	std::error_code ec;
-	if (path.has_parent_path())
+	if (path.has_parent_path()) {
 		fs::create_directories(path.parent_path(), ec);
+	}
 	fs::path tmp = path;
 	tmp += ".tmp";
 	{
 		std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-		if (!f || !f.write(data.data(), static_cast<std::streamsize>(data.size())))
-		{
-			if (error) *error = "書き込めません: " + pathToUtf8(tmp);
+		if (!f || !f.write(data.data(), static_cast<std::streamsize>(data.size()))) {
+			if (error) { *error = "書き込めません: " + pathToUtf8(tmp); }
 			return false;
 		}
 	}
 	fs::rename(tmp, path, ec);
-	if (ec)
-	{
+	if (ec) {
 		fs::remove(tmp, ec);
-		if (error) *error = "置き換えに失敗しました: " + pathToUtf8(path);
+		if (error) { *error = "置き換えに失敗しました: " + pathToUtf8(path); }
 		return false;
 	}
 	return true;
@@ -67,8 +67,7 @@ uint64_t hash64(const void* data, size_t size, uint64_t seed)
 {
 	const auto* p = static_cast<const unsigned char*>(data);
 	uint64_t h = seed;
-	for (size_t i = 0; i < size; ++i)
-	{
+	for (size_t i = 0; i < size; ++i) {
 		h ^= p[i];
 		h *= 0x100000001b3ull;
 	}

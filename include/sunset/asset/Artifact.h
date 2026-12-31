@@ -91,11 +91,13 @@ public:
 	{
 		static_assert(std::is_trivially_copyable_v<T>);
 		const auto c = find(tag);
-		if (c.size() % sizeof(T) != 0)
+		if (c.size() % sizeof(T) != 0) {
 			return {};
+		}
 		std::vector<T> out(c.size() / sizeof(T));
-		if (!c.empty())
+		if (!c.empty()) {
 			std::memcpy(out.data(), c.data(), c.size());
+		}
 		return out;
 	}
 	size_t chunkCount() const { return m_chunks.size(); }

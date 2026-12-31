@@ -30,9 +30,11 @@ void writeText(const fs::path& p, const std::string& text)
 
 bool hasText(const std::vector<std::string>& v, const char* part)
 {
-	for (const auto& s : v)
-		if (s.find(part) != std::string::npos)
+	for (const auto& s : v) {
+		if (s.find(part) != std::string::npos) {
 			return true;
+		}
+	}
 	return false;
 }
 
@@ -48,12 +50,15 @@ public:
 	bool import(const ImportContext& ctx, ArtifactWriter& out, Diagnostics& diag) const override
 	{
 		std::string text;
-		if (!readFile(ctx.source, text))
+		if (!readFile(ctx.source, text)) {
 			return diag.error("読めません"), false;
-		if (text == "fail")
+		}
+		if (text == "fail") {
 			return diag.error("わざと失敗"), false;
-		if (ctx.settings.value("upper", false))
-			for (char& c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+		}
+		if (ctx.settings.value("upper", false)) {
+			for (char& c : text) { c = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); }
+		}
 		out.add(chunkTag("TEXT"), text);
 		++imports;
 		return true;
