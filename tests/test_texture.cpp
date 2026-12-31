@@ -12,21 +12,21 @@ namespace fs = std::filesystem;
 
 namespace
 {
-// 非圧縮の 32 ビット TGA (左上が原点)。2 x 2: 赤、緑 / 青、白 (半透明)
-std::string makeTga()
-{
-	std::string t(18, '\0');
-	t[2]  = 2;                       // 非圧縮の true color
-	t[12] = 2; t[14] = 2;            // 幅、高さ
-	t[16] = 32;                      // ビット数
-	t[17] = 0x28;                    // アルファ 8 ビット、左上が原点
-	const unsigned char px[] = {     // BGRA
-		0, 0, 255, 255,   0, 255, 0, 255,
-		255, 0, 0, 255,   255, 255, 255, 128,
-	};
-	t.append(reinterpret_cast<const char*>(px), sizeof(px));
-	return t;
-}
+	// 非圧縮の 32 ビット TGA (左上が原点)。2 x 2: 赤、緑 / 青、白 (半透明)
+	std::string makeTga()
+	{
+		std::string t(18, '\0');
+		t[2]  = 2;                       // 非圧縮の true color
+		t[12] = 2; t[14] = 2;            // 幅、高さ
+		t[16] = 32;                      // ビット数
+		t[17] = 0x28;                    // アルファ 8 ビット、左上が原点
+		const unsigned char px[] = {     // BGRA
+			0, 0, 255, 255,   0, 255, 0, 255,
+			255, 0, 0, 255,   255, 255, 255, 128,
+		};
+		t.append(reinterpret_cast<const char*>(px), sizeof(px));
+		return t;
+	}
 } // namespace
 
 TEST_CASE("テクスチャ: TGA を読み、キャッシュに入れて戻す")

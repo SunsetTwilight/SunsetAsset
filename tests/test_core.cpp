@@ -13,61 +13,61 @@ namespace fs = std::filesystem;
 
 namespace
 {
-fs::path freshDir(const char* name)
-{
-	const fs::path d = fs::temp_directory_path() / name;
-	std::error_code ec;
-	fs::remove_all(d, ec);
-	fs::create_directories(d);
-	return d;
-}
+	fs::path freshDir(const char* name)
+	{
+		const fs::path d = fs::temp_directory_path() / name;
+		std::error_code ec;
+		fs::remove_all(d, ec);
+		fs::create_directories(d);
+		return d;
+	}
 
-void writeText(const fs::path& p, const std::string& text)
-{
-	fs::create_directories(p.parent_path());
-	std::ofstream(p, std::ios::binary) << text;
-}
+	void writeText(const fs::path& p, const std::string& text)
+	{
+		fs::create_directories(p.parent_path());
+		std::ofstream(p, std::ios::binary) << text;
+	}
 
-bool hasText(const std::vector<std::string>& v, const char* part)
-{
-	for (const auto& s : v) {
-		if (s.find(part) != std::string::npos) {
+	bool hasText(const std::vector<std::string>& v, const char* part)
+	{
+		for (const auto& s : v) {
+			if (s.find(part) != std::string::npos) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// テスト用の取り込み: ファイルの中身を "TEXT" に、設定の "upper" が true なら大文字にして入れる
+	class TextImporter final : public Importer
+	{
+	public:
+		explicit TextImporter(uint32_t version = 1) : m_version(version) {}
+		std::string_view         name() const override { return "text"; }
+		std::vector<std::string> extensions() const override { return { ".txt", ".note.json" }; }
+		uint32_t                 version() const override { return m_version; }
+		Json                     defaultSettings() const override { return { { "upper", false }, { "nested", { { "a", 1 }, { "b", 2 } } } }; }
+		bool import(const ImportContext& ctx, ArtifactWriter& out, Diagnostics& diag) const override
+		{
+			std::string text;
+			if (!readFile(ctx.source, text)) {
+				return diag.error("読めません"), false;
+			}
+			if (text == "fail") {
+				return diag.error("わざと失敗"), false;
+			}
+			if (ctx.settings.value("upper", false)) {
+				for (char& c : text) { c = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); }
+			}
+			out.add(chunkTag("TEXT"), text);
+			++imports;
 			return true;
 		}
-	}
-	return false;
-}
+		mutable int imports = 0;
 
-// テスト用の取り込み: ファイルの中身を "TEXT" に、設定の "upper" が true なら大文字にして入れる
-class TextImporter final : public Importer
-{
-public:
-	explicit TextImporter(uint32_t version = 1) : m_version(version) {}
-	std::string_view         name() const override { return "text"; }
-	std::vector<std::string> extensions() const override { return { ".txt", ".note.json" }; }
-	uint32_t                 version() const override { return m_version; }
-	Json                     defaultSettings() const override { return { { "upper", false }, { "nested", { { "a", 1 }, { "b", 2 } } } }; }
-	bool import(const ImportContext& ctx, ArtifactWriter& out, Diagnostics& diag) const override
-	{
-		std::string text;
-		if (!readFile(ctx.source, text)) {
-			return diag.error("読めません"), false;
-		}
-		if (text == "fail") {
-			return diag.error("わざと失敗"), false;
-		}
-		if (ctx.settings.value("upper", false)) {
-			for (char& c : text) { c = static_cast<char>(std::toupper(static_cast<unsigned char>(c))); }
-		}
-		out.add(chunkTag("TEXT"), text);
-		++imports;
-		return true;
-	}
-	mutable int imports = 0;
-
-private:
-	uint32_t m_version;
-};
+	private:
+		uint32_t m_version;
+	};
 } // namespace
 
 TEST_CASE(".meta: 読み書きと診断")

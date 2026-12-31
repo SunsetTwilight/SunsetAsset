@@ -17,20 +17,20 @@
 
 namespace Sunset::Asset
 {
-struct Guid
-{
-	std::array<uint8_t, 16> bytes {};
+	struct Guid
+	{
+		std::array<uint8_t, 16> bytes {};
 
-	// 乱数で新しく作る
-	static Guid generate();
-	// 小文字 / 大文字の 16 進 32 文字。ハイフン付き (8-4-4-4-12) も受け付ける。形が違えば nullopt
-	static std::optional<Guid> parse(std::string_view text);
+		// 乱数で新しく作る
+		static Guid generate();
+		// 小文字 / 大文字の 16 進 32 文字。ハイフン付き (8-4-4-4-12) も受け付ける。形が違えば nullopt
+		static std::optional<Guid> parse(std::string_view text);
 
-	std::string toString() const;   // 小文字の 16 進 32 文字
-	bool        isNull() const;     // すべて 0
+		std::string toString() const;   // 小文字の 16 進 32 文字
+		bool        isNull() const;     // すべて 0
 
-	auto operator<=>(const Guid&) const = default;
-};
+		auto operator<=>(const Guid&) const = default;
+	};
 } // namespace Sunset::Asset
 
 template<>

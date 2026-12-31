@@ -13,153 +13,153 @@ namespace fs = std::filesystem;
 
 namespace
 {
-// リトルエンディアンでバイト列を積む
-struct Bytes
-{
-	std::string b;
-	template<typename T> Bytes& put(T v) { char tmp[sizeof(T)]; std::memcpy(tmp, &v, sizeof(T)); b.append(tmp, sizeof(T)); return *this; }
-	Bytes& f(float x) { return put(x); }
-	Bytes& f3(float x, float y, float z) { return f(x).f(y).f(z); }
-	Bytes& f4(float x, float y, float z, float w) { return f(x).f(y).f(z).f(w); }
-	Bytes& raw(const std::string& s) { b += s; return *this; }
-	// PMX の文字 (UTF-16LE。ASCII と、ここで使う少しの日本語だけ)
-	Bytes& text(const std::u16string& s)
+	// リトルエンディアンでバイト列を積む
+	struct Bytes
 	{
-		put<int32_t>(static_cast<int32_t>(s.size() * 2));
-		for (char16_t c : s) { put<uint16_t>(static_cast<uint16_t>(c)); }
-		return *this;
+		std::string b;
+		template<typename T> Bytes& put(T v) { char tmp[sizeof(T)]; std::memcpy(tmp, &v, sizeof(T)); b.append(tmp, sizeof(T)); return *this; }
+		Bytes& f(float x) { return put(x); }
+		Bytes& f3(float x, float y, float z) { return f(x).f(y).f(z); }
+		Bytes& f4(float x, float y, float z, float w) { return f(x).f(y).f(z).f(w); }
+		Bytes& raw(const std::string& s) { b += s; return *this; }
+		// PMX の文字 (UTF-16LE。ASCII と、ここで使う少しの日本語だけ)
+		Bytes& text(const std::u16string& s)
+		{
+			put<int32_t>(static_cast<int32_t>(s.size() * 2));
+			for (char16_t c : s) { put<uint16_t>(static_cast<uint16_t>(c)); }
+			return *this;
+		}
+		Bytes& fixed(const std::string& s, size_t n) { std::string t = s; t.resize(n, '\0'); b += t; return *this; }
+	};
+
+	void writeBytes(const fs::path& p, const std::string& s)
+	{
+		std::ofstream(p, std::ios::binary).write(s.data(), static_cast<std::streamsize>(s.size()));
 	}
-	Bytes& fixed(const std::string& s, size_t n) { std::string t = s; t.resize(n, '\0'); b += t; return *this; }
-};
 
-void writeBytes(const fs::path& p, const std::string& s)
-{
-	std::ofstream(p, std::ios::binary).write(s.data(), static_cast<std::streamsize>(s.size()));
-}
+	fs::path freshDir(const char* name)
+	{
+		const fs::path p = fs::temp_directory_path() / name;
+		std::error_code ec;
+		fs::remove_all(p, ec);
+		fs::create_directories(p);
+		return p;
+	}
 
-fs::path freshDir(const char* name)
-{
-	const fs::path p = fs::temp_directory_path() / name;
-	std::error_code ec;
-	fs::remove_all(p, ec);
-	fs::create_directories(p);
-	return p;
-}
+	// 4 頂点 (BDEF1 / BDEF2 / BDEF4 / SDEF)、2 材質、2 骨 (IK と付与親)、モーフ 3 つ、表示枠、剛体、ジョイント
+	// toonB: 材質 B の個別のトゥーンのテクスチャの番号 (-1 はなし。配布モデルによくある)
+	std::string makePmx(int8_t toonB = 0)
+	{
+		Bytes w;
+		w.raw("PMX ").f(2.0f);
+		w.put<uint8_t>(8);
+		const uint8_t g[8] = { 0, 1, 1, 1, 1, 1, 1, 1 };   // UTF-16、追加 UV 1、番号はすべて 1 バイト
+		for (uint8_t x : g) { w.put(x); }
+		w.text(u"テスト").text(u"test").text(u"comment").text(u"");
+		// 頂点
+		w.put<int32_t>(4);
+		auto vtx = [&](float x, float y, float z, float u, float v) {
+			w.f3(x, y, z).f3(0, 0, 1).f(u).f(v).f4(0.5f, 0.25f, 0, 0);
+		};
+		vtx(1, 2, 3, 0, 0);     w.put<uint8_t>(0).put<int8_t>(0).f(1.0f);
+		vtx(-1, 2, 3, 1, 0);    w.put<uint8_t>(1).put<int8_t>(0).put<int8_t>(1).f(0.7f).f(1.0f);
+		vtx(-1, 0, 3, 1, 1);    w.put<uint8_t>(2).put<int8_t>(0).put<int8_t>(1).put<int8_t>(0).put<int8_t>(1).f(0.1f).f(0.2f).f(0.3f).f(0.4f).f(1.0f);
+		vtx(1, 0, 3, 0, 1);     w.put<uint8_t>(3).put<int8_t>(0).put<int8_t>(1).f(0.6f).f3(0, 0, 0).f3(0, 0, 0).f3(0, 0, 0).f(1.0f);
+		// 面: (0, 1, 2) と (0, 2, 3)
+		w.put<int32_t>(6);
+		for (int i : { 0, 1, 2, 0, 2, 3 }) { w.put<uint8_t>(static_cast<uint8_t>(i)); }
+		// テクスチャ
+		w.put<int32_t>(2).text(u"tex\\a.png").text(u"sph\\s.sph");
+		// 材質 A: 両面 + 輪郭線、テクスチャ 0、スフィア 1 (乗算)、共有トゥーン 3
+		w.put<int32_t>(2);
+		w.text(u"体").text(u"body").f4(1, 0.5f, 0.25f, 1).f3(0.1f, 0.1f, 0.1f).f(50).f3(0.5f, 0.5f, 0.5f).put<uint8_t>(0x01 | 0x04 | 0x10);
+		w.f4(0, 0, 0, 1).f(1.0f).put<int8_t>(0).put<int8_t>(1).put<uint8_t>(1).put<uint8_t>(1).put<uint8_t>(3).text(u"").put<int32_t>(3);
+		// 材質 B: 半透明、テクスチャなし、個別のトゥーン (テクスチャ toonB)
+		w.text(u"髪").text(u"hair").f4(0.2f, 0.2f, 0.2f, 0.5f).f3(0, 0, 0).f(5).f3(0, 0, 0).put<uint8_t>(0);
+		w.f4(0, 0, 0, 1).f(1.0f).put<int8_t>(-1).put<int8_t>(-1).put<uint8_t>(0).put<uint8_t>(0).put<int8_t>(toonB).text(u"memo").put<int32_t>(3);
+		// 骨 0: センター (0, 10, 0)、骨 1: 頭 (0, 15, 5)。骨 1 は IK (リンクは骨 0、範囲あり) と回転の付与親 (骨 0, 0.5)
+		w.put<int32_t>(2);
+		w.text(u"センター").text(u"center").f3(0, 10, 0).put<int8_t>(-1).put<int32_t>(0).put<uint16_t>(0x0001 | 0x0002 | 0x0008 | 0x0010).put<int8_t>(1);
+		w.text(u"頭").text(u"head").f3(0, 15, 5).put<int8_t>(0).put<int32_t>(0).put<uint16_t>(0x0002 | 0x0020 | 0x0100).f3(0, 1, 0);
+		w.put<int8_t>(0).f(0.5f);                                      // 付与親
+		w.put<int8_t>(0).put<int32_t>(40).f(2.0f).put<int32_t>(1);      // IK: 対象 0、40 回、制限角 2
+		w.put<int8_t>(0).put<uint8_t>(1).f3(-1, -2, -3).f3(1, 2, 3);   // リンク 0 (範囲あり)
+		// モーフ: 頂点 (頂点 1 を (0, 1, 2) 動かす)、グループ (0 番を 0.5)、骨 (骨 1 を動かして回す)
+		w.put<int32_t>(3);
+		w.text(u"あ").text(u"a").put<uint8_t>(3).put<uint8_t>(1).put<int32_t>(1).put<uint8_t>(1).f3(0, 1, 2);
+		w.text(u"まとめ").text(u"group").put<uint8_t>(4).put<uint8_t>(0).put<int32_t>(1).put<int8_t>(0).f(0.5f);
+		w.text(u"骨").text(u"bone").put<uint8_t>(4).put<uint8_t>(2).put<int32_t>(1).put<int8_t>(1).f3(0, 0, 1).f4(0.1f, 0.2f, 0.3f, 0.9f);
+		// 表示枠: 骨 0
+		w.put<int32_t>(1).text(u"Root").text(u"Root").put<uint8_t>(1).put<int32_t>(1).put<uint8_t>(0).put<int8_t>(0);
+		// 剛体: 箱 (1, 2, 3)、位置 (0, 1, 2)、回転 (0.1, 0.2, 0.3)
+		w.put<int32_t>(1).text(u"剛体").text(u"body").put<int8_t>(0).put<uint8_t>(1).put<uint16_t>(0xFFFF).put<uint8_t>(1);
+		w.f3(1, 2, 3).f3(0, 1, 2).f3(0.1f, 0.2f, 0.3f).f(1).f(0.5f).f(0.5f).f(0).f(0.5f).put<uint8_t>(1);
+		// ジョイント
+		w.put<int32_t>(1).text(u"J").text(u"J").put<uint8_t>(0).put<int8_t>(0).put<int8_t>(0);
+		w.f3(0, 0, 1).f3(0, 0, 0).f3(-1, -1, -1).f3(1, 1, 2).f3(-0.5f, -0.5f, -0.5f).f3(0.5f, 0.5f, 0.5f).f3(0, 0, 0).f3(0, 0, 0);
+		return w.b;
+	}
 
-// 4 頂点 (BDEF1 / BDEF2 / BDEF4 / SDEF)、2 材質、2 骨 (IK と付与親)、モーフ 3 つ、表示枠、剛体、ジョイント
-// toonB: 材質 B の個別のトゥーンのテクスチャの番号 (-1 はなし。配布モデルによくある)
-std::string makePmx(int8_t toonB = 0)
-{
-	Bytes w;
-	w.raw("PMX ").f(2.0f);
-	w.put<uint8_t>(8);
-	const uint8_t g[8] = { 0, 1, 1, 1, 1, 1, 1, 1 };   // UTF-16、追加 UV 1、番号はすべて 1 バイト
-	for (uint8_t x : g) { w.put(x); }
-	w.text(u"テスト").text(u"test").text(u"comment").text(u"");
-	// 頂点
-	w.put<int32_t>(4);
-	auto vtx = [&](float x, float y, float z, float u, float v) {
-		w.f3(x, y, z).f3(0, 0, 1).f(u).f(v).f4(0.5f, 0.25f, 0, 0);
+	std::string makePmd()
+	{
+		Bytes w;
+		w.raw("Pmd").f(1.0f);
+		// 名前は Shift_JIS ("センター")
+		w.fixed("\x83\x5A\x83\x93\x83\x5E\x81\x5B", 20).fixed("comment", 256);
+		w.put<uint32_t>(3);
+		auto vtx = [&](float x, float y, float z, uint16_t b0, uint16_t b1, uint8_t weight) {
+			w.f3(x, y, z).f3(0, 1, 0).f(0).f(0).put(b0).put(b1).put<uint8_t>(weight).put<uint8_t>(0);
+		};
+		vtx(0, 0, 0, 0, 0, 100);
+		vtx(10, 0, 0, 0, 1, 25);
+		vtx(0, 10, 5, 1, 1, 100);
+		w.put<uint32_t>(3).put<uint16_t>(0).put<uint16_t>(1).put<uint16_t>(2);
+		// 材質: "a.bmp*b.sph"、トゥーン 2 番
+		w.put<uint32_t>(1).f3(0.8f, 0.6f, 0.4f).f(1.0f).f(10).f3(0, 0, 0).f3(0.2f, 0.2f, 0.2f).put<uint8_t>(2).put<uint8_t>(1).put<uint32_t>(3);
+		w.fixed("a.bmp*b.sph", 20);
+		// 骨 2 つ
+		w.put<uint16_t>(2);
+		w.fixed("\x83\x5A\x83\x93\x83\x5E\x81\x5B", 20).put<uint16_t>(0xFFFF).put<uint16_t>(1).put<uint8_t>(0).put<uint16_t>(0).f3(0, 0, 0);
+		w.fixed("bone1", 20).put<uint16_t>(0).put<uint16_t>(0).put<uint8_t>(0).put<uint16_t>(0).f3(0, 10, 5);
+		// IK 1 つ
+		w.put<uint16_t>(1).put<uint16_t>(1).put<uint16_t>(0).put<uint8_t>(1).put<uint16_t>(15).f(0.5f).put<uint16_t>(0);
+		// 表情: base (頂点 2 だけ) と、"a" (base の 0 番 = 頂点 2 を (0, 0, 1) 動かす)
+		w.put<uint16_t>(2);
+		w.fixed("base", 20).put<uint32_t>(1).put<uint8_t>(0).put<uint32_t>(2).f3(0, 10, 5);
+		w.fixed("a", 20).put<uint32_t>(1).put<uint8_t>(1).put<uint32_t>(0).f3(0, 0, 1);
+		// 表示、英語名なし、トゥーン (2 番は "toonX.bmp")、剛体 0、ジョイント 0
+		w.put<uint8_t>(0).put<uint8_t>(0).put<uint32_t>(0).put<uint8_t>(0);
+		for (int i = 0; i < 10; ++i) { w.fixed(i == 2 ? "toonX.bmp" : "", 100); }
+		w.put<uint32_t>(0).put<uint32_t>(0);
+		return w.b;
+	}
+
+	struct Fixture
+	{
+		ImporterRegistry reg;
+		AssetDatabase    db { reg };
+		Fixture() { reg.add(makeModelImporter()); }
 	};
-	vtx(1, 2, 3, 0, 0);     w.put<uint8_t>(0).put<int8_t>(0).f(1.0f);
-	vtx(-1, 2, 3, 1, 0);    w.put<uint8_t>(1).put<int8_t>(0).put<int8_t>(1).f(0.7f).f(1.0f);
-	vtx(-1, 0, 3, 1, 1);    w.put<uint8_t>(2).put<int8_t>(0).put<int8_t>(1).put<int8_t>(0).put<int8_t>(1).f(0.1f).f(0.2f).f(0.3f).f(0.4f).f(1.0f);
-	vtx(1, 0, 3, 0, 1);     w.put<uint8_t>(3).put<int8_t>(0).put<int8_t>(1).f(0.6f).f3(0, 0, 0).f3(0, 0, 0).f3(0, 0, 0).f(1.0f);
-	// 面: (0, 1, 2) と (0, 2, 3)
-	w.put<int32_t>(6);
-	for (int i : { 0, 1, 2, 0, 2, 3 }) { w.put<uint8_t>(static_cast<uint8_t>(i)); }
-	// テクスチャ
-	w.put<int32_t>(2).text(u"tex\\a.png").text(u"sph\\s.sph");
-	// 材質 A: 両面 + 輪郭線、テクスチャ 0、スフィア 1 (乗算)、共有トゥーン 3
-	w.put<int32_t>(2);
-	w.text(u"体").text(u"body").f4(1, 0.5f, 0.25f, 1).f3(0.1f, 0.1f, 0.1f).f(50).f3(0.5f, 0.5f, 0.5f).put<uint8_t>(0x01 | 0x04 | 0x10);
-	w.f4(0, 0, 0, 1).f(1.0f).put<int8_t>(0).put<int8_t>(1).put<uint8_t>(1).put<uint8_t>(1).put<uint8_t>(3).text(u"").put<int32_t>(3);
-	// 材質 B: 半透明、テクスチャなし、個別のトゥーン (テクスチャ toonB)
-	w.text(u"髪").text(u"hair").f4(0.2f, 0.2f, 0.2f, 0.5f).f3(0, 0, 0).f(5).f3(0, 0, 0).put<uint8_t>(0);
-	w.f4(0, 0, 0, 1).f(1.0f).put<int8_t>(-1).put<int8_t>(-1).put<uint8_t>(0).put<uint8_t>(0).put<int8_t>(toonB).text(u"memo").put<int32_t>(3);
-	// 骨 0: センター (0, 10, 0)、骨 1: 頭 (0, 15, 5)。骨 1 は IK (リンクは骨 0、範囲あり) と回転の付与親 (骨 0, 0.5)
-	w.put<int32_t>(2);
-	w.text(u"センター").text(u"center").f3(0, 10, 0).put<int8_t>(-1).put<int32_t>(0).put<uint16_t>(0x0001 | 0x0002 | 0x0008 | 0x0010).put<int8_t>(1);
-	w.text(u"頭").text(u"head").f3(0, 15, 5).put<int8_t>(0).put<int32_t>(0).put<uint16_t>(0x0002 | 0x0020 | 0x0100).f3(0, 1, 0);
-	w.put<int8_t>(0).f(0.5f);                                      // 付与親
-	w.put<int8_t>(0).put<int32_t>(40).f(2.0f).put<int32_t>(1);      // IK: 対象 0、40 回、制限角 2
-	w.put<int8_t>(0).put<uint8_t>(1).f3(-1, -2, -3).f3(1, 2, 3);   // リンク 0 (範囲あり)
-	// モーフ: 頂点 (頂点 1 を (0, 1, 2) 動かす)、グループ (0 番を 0.5)、骨 (骨 1 を動かして回す)
-	w.put<int32_t>(3);
-	w.text(u"あ").text(u"a").put<uint8_t>(3).put<uint8_t>(1).put<int32_t>(1).put<uint8_t>(1).f3(0, 1, 2);
-	w.text(u"まとめ").text(u"group").put<uint8_t>(4).put<uint8_t>(0).put<int32_t>(1).put<int8_t>(0).f(0.5f);
-	w.text(u"骨").text(u"bone").put<uint8_t>(4).put<uint8_t>(2).put<int32_t>(1).put<int8_t>(1).f3(0, 0, 1).f4(0.1f, 0.2f, 0.3f, 0.9f);
-	// 表示枠: 骨 0
-	w.put<int32_t>(1).text(u"Root").text(u"Root").put<uint8_t>(1).put<int32_t>(1).put<uint8_t>(0).put<int8_t>(0);
-	// 剛体: 箱 (1, 2, 3)、位置 (0, 1, 2)、回転 (0.1, 0.2, 0.3)
-	w.put<int32_t>(1).text(u"剛体").text(u"body").put<int8_t>(0).put<uint8_t>(1).put<uint16_t>(0xFFFF).put<uint8_t>(1);
-	w.f3(1, 2, 3).f3(0, 1, 2).f3(0.1f, 0.2f, 0.3f).f(1).f(0.5f).f(0.5f).f(0).f(0.5f).put<uint8_t>(1);
-	// ジョイント
-	w.put<int32_t>(1).text(u"J").text(u"J").put<uint8_t>(0).put<int8_t>(0).put<int8_t>(0);
-	w.f3(0, 0, 1).f3(0, 0, 0).f3(-1, -1, -1).f3(1, 1, 2).f3(-0.5f, -0.5f, -0.5f).f3(0.5f, 0.5f, 0.5f).f3(0, 0, 0).f3(0, 0, 0);
-	return w.b;
-}
 
-std::string makePmd()
-{
-	Bytes w;
-	w.raw("Pmd").f(1.0f);
-	// 名前は Shift_JIS ("センター")
-	w.fixed("\x83\x5A\x83\x93\x83\x5E\x81\x5B", 20).fixed("comment", 256);
-	w.put<uint32_t>(3);
-	auto vtx = [&](float x, float y, float z, uint16_t b0, uint16_t b1, uint8_t weight) {
-		w.f3(x, y, z).f3(0, 1, 0).f(0).f(0).put(b0).put(b1).put<uint8_t>(weight).put<uint8_t>(0);
-	};
-	vtx(0, 0, 0, 0, 0, 100);
-	vtx(10, 0, 0, 0, 1, 25);
-	vtx(0, 10, 5, 1, 1, 100);
-	w.put<uint32_t>(3).put<uint16_t>(0).put<uint16_t>(1).put<uint16_t>(2);
-	// 材質: "a.bmp*b.sph"、トゥーン 2 番
-	w.put<uint32_t>(1).f3(0.8f, 0.6f, 0.4f).f(1.0f).f(10).f3(0, 0, 0).f3(0.2f, 0.2f, 0.2f).put<uint8_t>(2).put<uint8_t>(1).put<uint32_t>(3);
-	w.fixed("a.bmp*b.sph", 20);
-	// 骨 2 つ
-	w.put<uint16_t>(2);
-	w.fixed("\x83\x5A\x83\x93\x83\x5E\x81\x5B", 20).put<uint16_t>(0xFFFF).put<uint16_t>(1).put<uint8_t>(0).put<uint16_t>(0).f3(0, 0, 0);
-	w.fixed("bone1", 20).put<uint16_t>(0).put<uint16_t>(0).put<uint8_t>(0).put<uint16_t>(0).f3(0, 10, 5);
-	// IK 1 つ
-	w.put<uint16_t>(1).put<uint16_t>(1).put<uint16_t>(0).put<uint8_t>(1).put<uint16_t>(15).f(0.5f).put<uint16_t>(0);
-	// 表情: base (頂点 2 だけ) と、"a" (base の 0 番 = 頂点 2 を (0, 0, 1) 動かす)
-	w.put<uint16_t>(2);
-	w.fixed("base", 20).put<uint32_t>(1).put<uint8_t>(0).put<uint32_t>(2).f3(0, 10, 5);
-	w.fixed("a", 20).put<uint32_t>(1).put<uint8_t>(1).put<uint32_t>(0).f3(0, 0, 1);
-	// 表示、英語名なし、トゥーン (2 番は "toonX.bmp")、剛体 0、ジョイント 0
-	w.put<uint8_t>(0).put<uint8_t>(0).put<uint32_t>(0).put<uint8_t>(0);
-	for (int i = 0; i < 10; ++i) { w.fixed(i == 2 ? "toonX.bmp" : "", 100); }
-	w.put<uint32_t>(0).put<uint32_t>(0);
-	return w.b;
-}
-
-struct Fixture
-{
-	ImporterRegistry reg;
-	AssetDatabase    db { reg };
-	Fixture() { reg.add(makeModelImporter()); }
-};
-
-Model importFile(const fs::path& root, const fs::path& cache, const char* name, Diagnostics& diag, const Json& settings = Json())
-{
-	Fixture f;
-	f.db.scan(root, diag);
-	const AssetRecord* r = f.db.findByPath(name);
-	REQUIRE(r);
-	if (!settings.is_null()) {
-		AssetMeta m = r->meta;
-		m.settings = settings;
-		REQUIRE(writeMeta(r->metaFile, m));
+	Model importFile(const fs::path& root, const fs::path& cache, const char* name, Diagnostics& diag, const Json& settings = Json())
+	{
+		Fixture f;
 		f.db.scan(root, diag);
-		r = f.db.findByPath(name);
+		const AssetRecord* r = f.db.findByPath(name);
+		REQUIRE(r);
+		if (!settings.is_null()) {
+			AssetMeta m = r->meta;
+			m.settings = settings;
+			REQUIRE(writeMeta(r->metaFile, m));
+			f.db.scan(root, diag);
+			r = f.db.findByPath(name);
+		}
+		fs::path artifact;
+		REQUIRE_MESSAGE(f.db.import(*r, cache, artifact, diag), (diag.errors.empty() ? std::string() : diag.errors[0]));
+		Model m;
+		REQUIRE(loadModel(artifact, m));
+		return m;
 	}
-	fs::path artifact;
-	REQUIRE_MESSAGE(f.db.import(*r, cache, artifact, diag), (diag.errors.empty() ? std::string() : diag.errors[0]));
-	Model m;
-	REQUIRE(loadModel(artifact, m));
-	return m;
-}
 } // namespace
 
 TEST_CASE("MMD: PMX を読む (座標、重み、材質、骨、モーフ、物理)")

@@ -15,115 +15,115 @@ namespace fs = std::filesystem;
 
 namespace
 {
-fs::path freshDir(const char* name)
-{
-	const fs::path d = fs::temp_directory_path() / name;
-	std::error_code ec;
-	fs::remove_all(d, ec);
-	fs::create_directories(d);
-	return d;
-}
-
-void writeBytes(const fs::path& p, const std::string& bytes)
-{
-	fs::create_directories(p.parent_path());
-	std::ofstream(p, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-}
-
-// glTF のバッファを作る: 配列を足して、bufferView と accessor の JSON を返す
-struct GltfBuilder
-{
-	std::string bin;
-	Json        views = Json::array(), accessors = Json::array();
-
-	template<typename T>
-	int add(const std::vector<T>& data, const char* type, int componentType, size_t count, bool minmax = false)
+	fs::path freshDir(const char* name)
 	{
-		while (bin.size() % 4) { bin.push_back('\0'); }
-		const size_t offset = bin.size();
-		bin.append(reinterpret_cast<const char*>(data.data()), data.size() * sizeof(T));
-		views.push_back({ { "buffer", 0 }, { "byteOffset", offset }, { "byteLength", data.size() * sizeof(T) } });
-		Json acc = { { "bufferView", views.size() - 1 }, { "componentType", componentType }, { "count", count }, { "type", type } };
-		if (minmax) {   // POSITION は min / max が必須
-			Json lo = Json::array({ 1e9, 1e9, 1e9 }), hi = Json::array({ -1e9, -1e9, -1e9 });
-			for (size_t i = 0; i < count; ++i) {
-				for (size_t k = 0; k < 3; ++k) {
-					const double v = static_cast<double>(data[i * 3 + k]);
-					lo[k] = std::min(lo[k].get<double>(), v);
-					hi[k] = std::max(hi[k].get<double>(), v);
-				}
-			}
-			acc["min"] = lo;
-			acc["max"] = hi;
-		}
-		accessors.push_back(acc);
-		return static_cast<int>(accessors.size() - 1);
+		const fs::path d = fs::temp_directory_path() / name;
+		std::error_code ec;
+		fs::remove_all(d, ec);
+		fs::create_directories(d);
+		return d;
 	}
-};
 
-constexpr int FLOAT = 5126, USHORT = 5123, UINT = 5125;
+	void writeBytes(const fs::path& p, const std::string& bytes)
+	{
+		fs::create_directories(p.parent_path());
+		std::ofstream(p, std::ios::binary).write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+	}
 
-// 四角形 (2 つの三角形、マテリアル 0、モーフ 1 つ) + 三角形 (マテリアル 1)。スキンの骨は 2 本
-void writeTestGltf(const fs::path& dir)
-{
-	GltfBuilder b;
-	const std::vector<float> qpos = { 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0 };
-	const std::vector<float> qnor = { 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1 };
-	const std::vector<float> quv  = { 0, 1, 1, 1, 1, 0, 0, 0 };
-	const std::vector<uint16_t> qjnt = { 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
-	const std::vector<float> qwgt = { 0.5f, 0.5f, 0, 0, 0.25f, 0.25f, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0 };   // 最後は合計 2 (正規化される)
-	const std::vector<uint32_t> qidx = { 0, 1, 2, 0, 2, 3 };
-	const std::vector<float> qmorph = { 0, 0, 0.5f, 0, 0, 0.5f, 0, 0, 0, 0, 0, 0 };
-	const std::vector<float> tpos = { 2, 0, 0, 3, 0, 0, 2, 1, 0 };
-	const std::vector<float> tnor = { 0, 0, 1, 0, 0, 1, 0, 0, 1 };
-	const std::vector<uint16_t> tjnt = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
-	const std::vector<float> twgt = { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
-	const std::vector<float> ibm = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,   1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 1 };
-	const int aP = b.add(qpos, "VEC3", FLOAT, 4, true), aN = b.add(qnor, "VEC3", FLOAT, 4), aU = b.add(quv, "VEC2", FLOAT, 4);
-	const int aJ = b.add(qjnt, "VEC4", USHORT, 4), aW = b.add(qwgt, "VEC4", FLOAT, 4), aI = b.add(qidx, "SCALAR", UINT, 6);
-	const int aM = b.add(qmorph, "VEC3", FLOAT, 4, true);
-	const int tP = b.add(tpos, "VEC3", FLOAT, 3, true), tN = b.add(tnor, "VEC3", FLOAT, 3), tJ = b.add(tjnt, "VEC4", USHORT, 3), tW = b.add(twgt, "VEC4", FLOAT, 3);
-	const int aIbm = b.add(ibm, "MAT4", FLOAT, 2);
-	const int tM = b.add(std::vector<float>(9, 0.0f), "VEC3", FLOAT, 3, true);   // glTF ではすべての primitive が同じ数のモーフを持つ
-	const Json gltf = {
-		{ "asset", { { "version", "2.0" } } },
-		{ "buffers", Json::array({ { { "uri", "test%20data.bin" }, { "byteLength", b.bin.size() } } }) },
-		{ "bufferViews", b.views },
-		{ "accessors", b.accessors },
-		{ "images", Json::array({ { { "uri", "textures/albedo.png" } } }) },
-		{ "textures", Json::array({ { { "source", 0 } } }) },
-		{ "materials", Json::array({
-			{ { "name", "Skin" }, { "pbrMetallicRoughness", { { "baseColorFactor", { 1, 0.5, 0.25, 1 } }, { "metallicFactor", 0.0 },
-			  { "roughnessFactor", 0.8 }, { "baseColorTexture", { { "index", 0 } } } } } },
-			{ { "name", "Cloth" }, { "alphaMode", "MASK" }, { "doubleSided", true } },
-		}) },
-		{ "meshes", Json::array({ {
-			{ "name", "Body" },
-			{ "primitives", Json::array({
-				{ { "attributes", { { "POSITION", aP }, { "NORMAL", aN }, { "TEXCOORD_0", aU }, { "JOINTS_0", aJ }, { "WEIGHTS_0", aW } } },
-				  { "indices", aI }, { "material", 0 }, { "targets", Json::array({ { { "POSITION", aM } } }) } },
-				{ { "attributes", { { "POSITION", tP }, { "NORMAL", tN }, { "JOINTS_0", tJ }, { "WEIGHTS_0", tW } } }, { "material", 1 },
-				  { "targets", Json::array({ { { "POSITION", tM } } }) } },
-			}) },
-			{ "weights", { 0.25 } },
-			{ "extras", { { "targetNames", { "Smile" } } } },
-		} }) },
-		{ "skins", Json::array({ { { "joints", { 2, 3 } }, { "inverseBindMatrices", aIbm } } }) },
-		{ "nodes", Json::array({
-			{ { "name", "Root" }, { "translation", { 0, 0, -5 } }, { "children", { 1, 2 } } },
-			{ { "name", "BodyMesh" }, { "mesh", 0 }, { "skin", 0 } },
-			{ { "name", "Hips" }, { "children", { 3 } } },
-			{ { "name", "Spine" }, { "translation", { 1, 0, 0 } }, { "rotation", { 0, 0.7071068, 0, 0.7071068 } } },
-		}) },
-		{ "scenes", Json::array({ { { "nodes", { 0 } } } }) },
-		{ "scene", 0 },
+	// glTF のバッファを作る: 配列を足して、bufferView と accessor の JSON を返す
+	struct GltfBuilder
+	{
+		std::string bin;
+		Json        views = Json::array(), accessors = Json::array();
+
+		template<typename T>
+		int add(const std::vector<T>& data, const char* type, int componentType, size_t count, bool minmax = false)
+		{
+			while (bin.size() % 4) { bin.push_back('\0'); }
+			const size_t offset = bin.size();
+			bin.append(reinterpret_cast<const char*>(data.data()), data.size() * sizeof(T));
+			views.push_back({ { "buffer", 0 }, { "byteOffset", offset }, { "byteLength", data.size() * sizeof(T) } });
+			Json acc = { { "bufferView", views.size() - 1 }, { "componentType", componentType }, { "count", count }, { "type", type } };
+			if (minmax) {   // POSITION は min / max が必須
+				Json lo = Json::array({ 1e9, 1e9, 1e9 }), hi = Json::array({ -1e9, -1e9, -1e9 });
+				for (size_t i = 0; i < count; ++i) {
+					for (size_t k = 0; k < 3; ++k) {
+						const double v = static_cast<double>(data[i * 3 + k]);
+						lo[k] = std::min(lo[k].get<double>(), v);
+						hi[k] = std::max(hi[k].get<double>(), v);
+					}
+				}
+				acc["min"] = lo;
+				acc["max"] = hi;
+			}
+			accessors.push_back(acc);
+			return static_cast<int>(accessors.size() - 1);
+		}
 	};
-	writeBytes(dir / "test data.bin", b.bin);
-	writeBytes(dir / "hero.gltf", gltf.dump(1));
-}
 
-// 手書きの ASCII FBX: Y が上、単位は cm (UnitScaleFactor 1)。100 cm の四角形と赤いマテリアル
-const char* k_Fbx = R"fbx(; FBX 7.4.0 project file
+	constexpr int FLOAT = 5126, USHORT = 5123, UINT = 5125;
+
+	// 四角形 (2 つの三角形、マテリアル 0、モーフ 1 つ) + 三角形 (マテリアル 1)。スキンの骨は 2 本
+	void writeTestGltf(const fs::path& dir)
+	{
+		GltfBuilder b;
+		const std::vector<float> qpos = { 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0 };
+		const std::vector<float> qnor = { 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1 };
+		const std::vector<float> quv  = { 0, 1, 1, 1, 1, 0, 0, 0 };
+		const std::vector<uint16_t> qjnt = { 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
+		const std::vector<float> qwgt = { 0.5f, 0.5f, 0, 0, 0.25f, 0.25f, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0 };   // 最後は合計 2 (正規化される)
+		const std::vector<uint32_t> qidx = { 0, 1, 2, 0, 2, 3 };
+		const std::vector<float> qmorph = { 0, 0, 0.5f, 0, 0, 0.5f, 0, 0, 0, 0, 0, 0 };
+		const std::vector<float> tpos = { 2, 0, 0, 3, 0, 0, 2, 1, 0 };
+		const std::vector<float> tnor = { 0, 0, 1, 0, 0, 1, 0, 0, 1 };
+		const std::vector<uint16_t> tjnt = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+		const std::vector<float> twgt = { 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0 };
+		const std::vector<float> ibm = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1,   1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 1 };
+		const int aP = b.add(qpos, "VEC3", FLOAT, 4, true), aN = b.add(qnor, "VEC3", FLOAT, 4), aU = b.add(quv, "VEC2", FLOAT, 4);
+		const int aJ = b.add(qjnt, "VEC4", USHORT, 4), aW = b.add(qwgt, "VEC4", FLOAT, 4), aI = b.add(qidx, "SCALAR", UINT, 6);
+		const int aM = b.add(qmorph, "VEC3", FLOAT, 4, true);
+		const int tP = b.add(tpos, "VEC3", FLOAT, 3, true), tN = b.add(tnor, "VEC3", FLOAT, 3), tJ = b.add(tjnt, "VEC4", USHORT, 3), tW = b.add(twgt, "VEC4", FLOAT, 3);
+		const int aIbm = b.add(ibm, "MAT4", FLOAT, 2);
+		const int tM = b.add(std::vector<float>(9, 0.0f), "VEC3", FLOAT, 3, true);   // glTF ではすべての primitive が同じ数のモーフを持つ
+		const Json gltf = {
+			{ "asset", { { "version", "2.0" } } },
+			{ "buffers", Json::array({ { { "uri", "test%20data.bin" }, { "byteLength", b.bin.size() } } }) },
+			{ "bufferViews", b.views },
+			{ "accessors", b.accessors },
+			{ "images", Json::array({ { { "uri", "textures/albedo.png" } } }) },
+			{ "textures", Json::array({ { { "source", 0 } } }) },
+			{ "materials", Json::array({
+				{ { "name", "Skin" }, { "pbrMetallicRoughness", { { "baseColorFactor", { 1, 0.5, 0.25, 1 } }, { "metallicFactor", 0.0 },
+				  { "roughnessFactor", 0.8 }, { "baseColorTexture", { { "index", 0 } } } } } },
+				{ { "name", "Cloth" }, { "alphaMode", "MASK" }, { "doubleSided", true } },
+			}) },
+			{ "meshes", Json::array({ {
+				{ "name", "Body" },
+				{ "primitives", Json::array({
+					{ { "attributes", { { "POSITION", aP }, { "NORMAL", aN }, { "TEXCOORD_0", aU }, { "JOINTS_0", aJ }, { "WEIGHTS_0", aW } } },
+					  { "indices", aI }, { "material", 0 }, { "targets", Json::array({ { { "POSITION", aM } } }) } },
+					{ { "attributes", { { "POSITION", tP }, { "NORMAL", tN }, { "JOINTS_0", tJ }, { "WEIGHTS_0", tW } } }, { "material", 1 },
+					  { "targets", Json::array({ { { "POSITION", tM } } }) } },
+				}) },
+				{ "weights", { 0.25 } },
+				{ "extras", { { "targetNames", { "Smile" } } } },
+			} }) },
+			{ "skins", Json::array({ { { "joints", { 2, 3 } }, { "inverseBindMatrices", aIbm } } }) },
+			{ "nodes", Json::array({
+				{ { "name", "Root" }, { "translation", { 0, 0, -5 } }, { "children", { 1, 2 } } },
+				{ { "name", "BodyMesh" }, { "mesh", 0 }, { "skin", 0 } },
+				{ { "name", "Hips" }, { "children", { 3 } } },
+				{ { "name", "Spine" }, { "translation", { 1, 0, 0 } }, { "rotation", { 0, 0.7071068, 0, 0.7071068 } } },
+			}) },
+			{ "scenes", Json::array({ { { "nodes", { 0 } } } }) },
+			{ "scene", 0 },
+		};
+		writeBytes(dir / "test data.bin", b.bin);
+		writeBytes(dir / "hero.gltf", gltf.dump(1));
+	}
+
+	// 手書きの ASCII FBX: Y が上、単位は cm (UnitScaleFactor 1)。100 cm の四角形と赤いマテリアル
+	const char* k_Fbx = R"fbx(; FBX 7.4.0 project file
 FBXHeaderExtension:  {
 	FBXHeaderVersion: 1003
 	FBXVersion: 7400
@@ -186,14 +186,14 @@ Connections:  {
 }
 )fbx";
 
-struct Fixture
-{
-	ImporterRegistry reg;
-	AssetDatabase    db { reg };
-	Fixture() { reg.add(makeModelImporter()); }
-};
+	struct Fixture
+	{
+		ImporterRegistry reg;
+		AssetDatabase    db { reg };
+		Fixture() { reg.add(makeModelImporter()); }
+	};
 
-float sumWeights(const ModelMesh& m, size_t v) { return m.weights[v * 4] + m.weights[v * 4 + 1] + m.weights[v * 4 + 2] + m.weights[v * 4 + 3]; }
+	float sumWeights(const ModelMesh& m, size_t v) { return m.weights[v * 4] + m.weights[v * 4 + 1] + m.weights[v * 4 + 2] + m.weights[v * 4 + 3]; }
 } // namespace
 
 TEST_CASE("モデル: glTF を取り込む (ノード、サブメッシュ、スロット、スキン、モーフ)")
