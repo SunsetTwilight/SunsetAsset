@@ -17,7 +17,7 @@
 #include <cmath>
 #include <unordered_map>
 
-namespace sunset::asset::detail
+namespace Sunset::Asset::Detail
 {
 namespace fs = std::filesystem;
 
@@ -342,4 +342,4 @@ std::vector<std::string> ufbxReferencedFiles(const fs::path& file, Diagnostics& 
 	}
 	return out;
 }
-} // namespace sunset::asset::detail
+} // namespace Sunset::Asset::Detail

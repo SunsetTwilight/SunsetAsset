@@ -15,7 +15,7 @@
 #include <string>
 #include <string_view>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 struct Guid
 {
@@ -31,12 +31,12 @@ struct Guid
 
 	auto operator<=>(const Guid&) const = default;
 };
-} // namespace sunset::asset
+} // namespace Sunset::Asset
 
 template<>
-struct std::hash<sunset::asset::Guid>
+struct std::hash<Sunset::Asset::Guid>
 {
-	size_t operator()(const sunset::asset::Guid& g) const noexcept
+	size_t operator()(const Sunset::Asset::Guid& g) const noexcept
 	{
 		uint64_t a = 0, b = 0;
 		for (int i = 0; i < 8; ++i) {

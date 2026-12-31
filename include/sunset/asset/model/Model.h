@@ -23,7 +23,7 @@
 #include <string>
 #include <vector>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 using Float3 = std::array<float, 3>;
 using Float4 = std::array<float, 4>;
@@ -118,4 +118,4 @@ bool readModel(const ArtifactReader& in, Model& out, std::string* error = nullpt
 
 // ノードのワールド行列 (列優先 16 個 × ノードの数)。親を掛ける
 std::vector<std::array<float, 16>> nodeWorldMatrices(const Model& model);
-} // namespace sunset::asset
+} // namespace Sunset::Asset

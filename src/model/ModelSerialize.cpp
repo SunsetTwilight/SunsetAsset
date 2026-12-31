@@ -10,7 +10,7 @@
 #include <cmath>
 #include <cstring>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 namespace
 {
@@ -287,4 +287,4 @@ std::vector<std::array<float, 16>> nodeWorldMatrices(const Model& model)
 	}
 	return world;
 }
-} // namespace sunset::asset
+} // namespace Sunset::Asset

@@ -17,10 +17,10 @@
 #include <memory>
 #include <string>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 std::unique_ptr<Importer> makeModelImporter();
 
 // 取り込みのキャッシュ (AssetDatabase::import が書いたもの) からモデルを読む
 bool loadModel(const std::filesystem::path& artifact, Model& out, std::string* error = nullptr);
-} // namespace sunset::asset
+} // namespace Sunset::Asset

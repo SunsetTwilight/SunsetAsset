@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <map>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 namespace fs = std::filesystem;
 
@@ -219,4 +219,4 @@ bool AssetDatabase::linkExternal(const fs::path& external, const std::string& me
 	id = m.id;
 	return true;
 }
-} // namespace sunset::asset
+} // namespace Sunset::Asset

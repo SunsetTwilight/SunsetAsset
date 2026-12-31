@@ -22,7 +22,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 constexpr uint32_t k_ArtifactVersion = 1;
 
@@ -112,4 +112,4 @@ private:
 	ArtifactHeader     m_header;
 	std::vector<Chunk> m_chunks;
 };
-} // namespace sunset::asset
+} // namespace Sunset::Asset

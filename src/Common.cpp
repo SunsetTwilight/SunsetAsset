@@ -6,7 +6,7 @@
 #include <fstream>
 #include <sstream>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 namespace fs = std::filesystem;
 
@@ -73,4 +73,4 @@ uint64_t hash64(const void* data, size_t size, uint64_t seed)
 	}
 	return h;
 }
-} // namespace sunset::asset
+} // namespace Sunset::Asset

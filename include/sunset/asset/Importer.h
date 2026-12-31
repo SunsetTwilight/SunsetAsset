@@ -17,7 +17,7 @@
 #include <string_view>
 #include <vector>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 struct ImportContext
 {
@@ -62,4 +62,4 @@ public:
 private:
 	std::vector<std::unique_ptr<Importer>> m_importers;
 };
-} // namespace sunset::asset
+} // namespace Sunset::Asset

@@ -3,7 +3,7 @@
 // ============================================================
 #include "sunset/asset/Meta.h"
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 namespace fs = std::filesystem;
 
@@ -120,4 +120,4 @@ bool writeMeta(const fs::path& metaFile, const AssetMeta& meta, std::string* err
 {
 	return writeFileAtomic(metaFile, metaToJson(meta).dump(2) + "\n", error);
 }
-} // namespace sunset::asset
+} // namespace Sunset::Asset

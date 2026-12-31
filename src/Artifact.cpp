@@ -5,7 +5,7 @@
 
 #include <fstream>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 namespace
 {
@@ -164,4 +164,4 @@ std::span<const char> ArtifactReader::find(ChunkTag tag) const
 	}
 	return {};
 }
-} // namespace sunset::asset
+} // namespace Sunset::Asset

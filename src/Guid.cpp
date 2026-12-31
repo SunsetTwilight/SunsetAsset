@@ -6,7 +6,7 @@
 #include <mutex>
 #include <random>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 Guid Guid::generate()
 {
@@ -91,4 +91,4 @@ bool Guid::isNull() const
 	}
 	return true;
 }
-} // namespace sunset::asset
+} // namespace Sunset::Asset

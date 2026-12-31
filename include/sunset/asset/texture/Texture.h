@@ -17,7 +17,7 @@
 #include <string>
 #include <vector>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 struct Texture
 {
@@ -36,4 +36,4 @@ bool loadTexture(const std::filesystem::path& artifact, Texture& out, std::strin
 
 // メモリ上の画像 (PNG など) を読む (テストやアプリから直接使う)
 bool decodeImage(const void* data, size_t size, Texture& out, std::string* error = nullptr);
-} // namespace sunset::asset
+} // namespace Sunset::Asset

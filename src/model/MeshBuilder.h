@@ -12,7 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace sunset::asset::detail
+namespace Sunset::Asset::Detail
 {
 struct Vertex
 {
@@ -55,4 +55,4 @@ void generateTangents(ModelMesh& mesh);
 void computeBounds(ModelMesh& mesh);
 // ノードの変換を含めたモデル全体の境界
 void computeModelBounds(Model& model);
-} // namespace sunset::asset::detail
+} // namespace Sunset::Asset::Detail

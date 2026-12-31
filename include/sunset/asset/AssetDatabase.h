@@ -25,7 +25,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 struct AssetRecord
 {
@@ -74,4 +74,4 @@ private:
 	std::vector<AssetRecord>                m_records;
 	std::unordered_map<Guid, size_t>        m_byId;
 };
-} // namespace sunset::asset
+} // namespace Sunset::Asset

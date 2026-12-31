@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-namespace sunset::asset::detail
+namespace Sunset::Asset::Detail
 {
 bool importGltf(const std::filesystem::path& file, Model& out, Diagnostics& diag);
 bool importUfbx(const std::filesystem::path& file, Model& out, Diagnostics& diag);   // FBX と OBJ
@@ -23,4 +23,4 @@ bool importMmd(const std::filesystem::path& file, Model& out, Diagnostics& diag,
 std::vector<std::string> gltfReferencedFiles(const std::filesystem::path& file, Diagnostics& diag);
 std::vector<std::string> ufbxReferencedFiles(const std::filesystem::path& file, Diagnostics& diag);
 std::vector<std::string> mmdReferencedFiles(const std::filesystem::path& file, Diagnostics& diag);   // テクスチャ / スフィア / 個別のトゥーン
-} // namespace sunset::asset::detail
+} // namespace Sunset::Asset::Detail

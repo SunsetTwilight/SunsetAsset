@@ -8,7 +8,7 @@
 #include <fstream>
 #include <thread>
 
-using namespace sunset::asset;
+using namespace Sunset::Asset;
 namespace fs = std::filesystem;
 
 namespace

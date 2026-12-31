@@ -7,7 +7,7 @@
 
 #include <cstring>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 namespace
 {
@@ -105,4 +105,4 @@ bool loadTexture(const std::filesystem::path& artifact, Texture& out, std::strin
 	}
 	return readTexture(reader, out, error);
 }
-} // namespace sunset::asset
+} // namespace Sunset::Asset

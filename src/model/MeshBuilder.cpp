@@ -8,7 +8,7 @@
 #include <cstring>
 #include <limits>
 
-namespace sunset::asset::detail
+namespace Sunset::Asset::Detail
 {
 uint32_t MeshBuilder::add(const Vertex& v, uint32_t source, bool dedupe)
 {
@@ -161,4 +161,4 @@ void computeModelBounds(Model& model)
 	model.boundsMin = lo;
 	model.boundsMax = hi;
 }
-} // namespace sunset::asset::detail
+} // namespace Sunset::Asset::Detail

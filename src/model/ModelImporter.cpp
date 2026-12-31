@@ -9,7 +9,7 @@
 #include <algorithm>
 #include <cctype>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 namespace
 {
@@ -32,7 +32,7 @@ void applyScale(Model& m, float s)
 		for (auto& mt : mesh.morphs) {
 			for (float& v : mt.positions) { v *= s; }
 		}
-		detail::computeBounds(mesh);
+		Detail::computeBounds(mesh);
 	}
 	for (auto& n : m.nodes) {
 		for (float& v : n.translation) { v *= s; }
@@ -43,7 +43,7 @@ void applyScale(Model& m, float s)
 			for (size_t k = 12; k < 15; ++k) { skin.inverseBind[j + k] *= s; }
 		}
 	}
-	detail::computeModelBounds(m);
+	Detail::computeModelBounds(m);
 }
 
 class ModelImporter final : public Importer
@@ -59,8 +59,8 @@ public:
 		Model model;
 		const float scale = ctx.settings.value("scale", 1.0f);
 		const bool  mmd   = isMmd(ctx.source);
-		const bool  ok    = mmd ? detail::importMmd(ctx.source, model, diag, scale)
-		                  : isGltf(ctx.source) ? detail::importGltf(ctx.source, model, diag) : detail::importUfbx(ctx.source, model, diag);
+		const bool  ok    = mmd ? Detail::importMmd(ctx.source, model, diag, scale)
+		                  : isGltf(ctx.source) ? Detail::importGltf(ctx.source, model, diag) : Detail::importUfbx(ctx.source, model, diag);
 		if (!ok) {
 			return false;
 		}
@@ -80,9 +80,9 @@ public:
 	std::vector<std::string> referencedFiles(const std::filesystem::path& source, Diagnostics& diag) const override
 	{
 		if (isMmd(source)) {
-			return detail::mmdReferencedFiles(source, diag);
+			return Detail::mmdReferencedFiles(source, diag);
 		}
-		return isGltf(source) ? detail::gltfReferencedFiles(source, diag) : detail::ufbxReferencedFiles(source, diag);
+		return isGltf(source) ? Detail::gltfReferencedFiles(source, diag) : Detail::ufbxReferencedFiles(source, diag);
 	}
 };
 } // namespace
@@ -104,4 +104,4 @@ bool loadModel(const std::filesystem::path& artifact, Model& out, std::string* e
 	}
 	return readModel(reader, out, error);
 }
-} // namespace sunset::asset
+} // namespace Sunset::Asset

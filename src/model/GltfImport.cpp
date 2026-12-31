@@ -15,7 +15,7 @@
 #include <cstring>
 #include <map>
 
-namespace sunset::asset::detail
+namespace Sunset::Asset::Detail
 {
 namespace fs = std::filesystem;
 
@@ -383,4 +383,4 @@ std::vector<std::string> gltfReferencedFiles(const fs::path& file, Diagnostics& 
 	for (cgltf_size i = 0; i < scope.data->images_count; ++i)  { add(scope.data->images[i].uri); }
 	return out;
 }
-} // namespace sunset::asset::detail
+} // namespace Sunset::Asset::Detail

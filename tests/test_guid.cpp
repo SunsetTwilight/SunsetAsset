@@ -7,7 +7,7 @@
 
 #include <unordered_set>
 
-using namespace sunset::asset;
+using namespace Sunset::Asset;
 
 TEST_CASE("GUID: 作る、文字列にする、読む")
 {

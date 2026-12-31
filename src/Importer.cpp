@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cctype>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 namespace
 {
@@ -85,4 +85,4 @@ Json ImporterRegistry::mergeSettings(const Json& defaults, const Json& settings)
 	}
 	return out;
 }
-} // namespace sunset::asset
+} // namespace Sunset::Asset

@@ -15,7 +15,7 @@
 #include <optional>
 #include <string>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 constexpr int k_MetaVersion = 1;
 
@@ -42,4 +42,4 @@ bool metaFromJson(const Json& json, AssetMeta& out, Diagnostics& diag);
 
 bool readMeta(const std::filesystem::path& metaFile, AssetMeta& out, Diagnostics& diag);
 bool writeMeta(const std::filesystem::path& metaFile, const AssetMeta& meta, std::string* error = nullptr);
-} // namespace sunset::asset
+} // namespace Sunset::Asset

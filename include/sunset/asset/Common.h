@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace sunset::asset
+namespace Sunset::Asset
 {
 using Json = nlohmann::json;
 
@@ -38,4 +38,4 @@ bool writeFileAtomic(const std::filesystem::path& path, const std::string& data,
 // 64 ビットの FNV-1a (キャッシュの照合用。暗号用ではない)
 uint64_t hash64(const void* data, size_t size, uint64_t seed = 0xcbf29ce484222325ull);
 inline uint64_t hash64(const std::string& s) { return hash64(s.data(), s.size()); }
-} // namespace sunset::asset
+} // namespace Sunset::Asset

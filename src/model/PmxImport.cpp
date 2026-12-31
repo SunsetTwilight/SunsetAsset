@@ -27,7 +27,7 @@
 #include <windows.h>
 #endif
 
-namespace sunset::asset::detail
+namespace Sunset::Asset::Detail
 {
 namespace
 {
@@ -927,4 +927,4 @@ std::vector<std::string> mmdReferencedFiles(const std::filesystem::path& file, D
 	readMmd(file, m, diag, k_MmdUnit, &refs);
 	return refs;
 }
-} // namespace sunset::asset::detail
+} // namespace Sunset::Asset::Detail
