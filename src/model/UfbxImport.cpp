@@ -8,8 +8,9 @@
 //    ・スキン: 最初のスキンのクラスタを骨にし、頂点ごとに重みの大きい 4 つを残す。逆バインド行列は geometry_to_bone
 //    ・ブレンドシェイプ: チャンネルの最後のキーフレームの形をモーフにする
 // ============================================================
-#include "ModelFormats.h"
+#include "EmbeddedImages.h"
 #include "MeshBuilder.h"
+#include "ModelFormats.h"
 #include "sunset/asset/Text.h"
 
 #include <ufbx.h>
@@ -64,15 +65,47 @@ namespace Sunset::Asset::Detail
 			out[15] = 1;
 		}
 
-		TextureRef texRef(const ufbx_material_map& map)
+		std::string texturePath(const ufbx_string& relative, const ufbx_string& absolute)
+		{
+			std::string p = str(relative.length > 0 ? relative : absolute);
+			std::replace(p.begin(), p.end(), '\\', '/');
+			return p;
+		}
+
+		// FBX に埋め込まれた画像。scene.texture_files と同じ並び (同じ画像を使うテクスチャは 1 つにまとまっている)。
+		// 埋め込まれていないものと、取り込めないものは name が空 (取り込めないものは diag に警告)
+		std::vector<EmbeddedFile> embeddedImages(const ufbx_scene& scene, Diagnostics& diag)
+		{
+			std::vector<EmbeddedFile> out(scene.texture_files.count);
+			EmbeddedImageNamer namer;
+			for (size_t i = 0; i < out.size(); ++i) {
+				const ufbx_texture_file& f = scene.texture_files.data[i];
+				if (f.content.size > 0) {
+					out[i] = namer.add(texturePath(f.relative_filename, f.filename), "image" + std::to_string(i), {},
+					                   std::string(static_cast<const char*>(f.content.data), f.content.size), diag);
+				}
+			}
+			return out;
+		}
+
+		bool isEmbedded(const ufbx_scene& scene, const ufbx_texture& t)
+		{
+			return t.has_file && scene.texture_files.data[t.file_index].content.size > 0;
+		}
+
+		// embedded は embeddedImages の結果
+		TextureRef texRef(const ufbx_scene& scene, const std::vector<EmbeddedFile>& embedded, const ufbx_material_map& map)
 		{
 			TextureRef t;
-			if (map.texture && map.texture_enabled != false) {
-				const ufbx_texture* tex = map.texture;
-				std::string p = str(tex->relative_filename);
-				if (p.empty()) { p = str(tex->filename); }
-				std::replace(p.begin(), p.end(), '\\', '/');
-				t.path = p;
+			if (!map.texture || !map.texture_enabled) {
+				return t;
+			}
+			const ufbx_texture& tex = *map.texture;
+			if (isEmbedded(scene, tex)) {
+				t.path       = embedded[tex.file_index].name;
+				t.isEmbedded = t.used();
+			} else {
+				t.path = texturePath(tex.relative_filename, tex.filename);
 			}
 			return t;
 		}
@@ -89,6 +122,9 @@ namespace Sunset::Asset::Detail
 		}
 		const ufbx_scene* sc = scope.scene;
 		Model model;
+
+		const std::vector<EmbeddedFile> embedded = embeddedImages(*sc, diag);
+		auto tex = [&](const ufbx_material_map& map) { return texRef(*sc, embedded, map); };
 
 		// ---- スロット ----
 		for (size_t i = 0; i < sc->materials.count; ++i) {
@@ -114,11 +150,16 @@ namespace Sunset::Asset::Detail
 			if (opacity < 0.999f || pbr.opacity.texture) {
 				s.alphaMode = AlphaMode::Blend;
 			}
-			s.baseColorTexture         = texRef(pbr.base_color);
-			s.normalTexture            = texRef(pbr.normal_map);
-			s.metallicRoughnessTexture = texRef(pbr.roughness);
-			s.occlusionTexture         = texRef(pbr.ambient_occlusion);
-			s.emissiveTexture          = texRef(pbr.emission_color);
+			s.baseColorTexture         = tex(pbr.base_color);
+			if (s.baseColorTexture.used() && sc->metadata.file_format == UFBX_FILE_FORMAT_FBX) {
+				// FBX ではテクスチャが色の代わりになる (ファイルに残っている色は使われない)。OBJ と glTF は色を掛ける
+				const float f = real(pbr.base_factor, 1.0f);
+				s.baseColor = { f, f, f, opacity };
+			}
+			s.normalTexture            = tex(pbr.normal_map);
+			s.metallicRoughnessTexture = tex(pbr.roughness);
+			s.occlusionTexture         = tex(pbr.ambient_occlusion);
+			s.emissiveTexture          = tex(pbr.emission_color);
 			model.slots.push_back(s);
 		}
 		int32_t defaultSlot = -1;
@@ -333,14 +374,25 @@ namespace Sunset::Asset::Detail
 		}
 		for (size_t i = 0; i < scope.scene->textures.count; ++i) {
 			const ufbx_texture* t = scope.scene->textures.data[i];
-			if (t->content.size > 0) { continue; }   // 埋め込み
-			std::string p = str(t->relative_filename);
-			if (p.empty()) { p = str(t->filename); }
-			std::replace(p.begin(), p.end(), '\\', '/');
+			if (isEmbedded(*scope.scene, *t)) { continue; }
+			const std::string p = texturePath(t->relative_filename, t->filename);
 			if (!p.empty() && std::find(out.begin(), out.end(), p) == out.end()) {
 				out.push_back(p);
 			}
 		}
+		return out;
+	}
+
+	std::vector<EmbeddedFile> ufbxEmbeddedFiles(const fs::path& file, Diagnostics& diag)
+	{
+		SceneScope scope;
+		scope.scene = load(file, diag);
+		if (!scope.scene) {
+			return {};
+		}
+		Diagnostics skipped;   // 取り込めない画像の警告は importUfbx が出している
+		std::vector<EmbeddedFile> out = embeddedImages(*scope.scene, skipped);
+		std::erase_if(out, [](const EmbeddedFile& f) { return f.name.empty(); });
 		return out;
 	}
 } // namespace Sunset::Asset::Detail

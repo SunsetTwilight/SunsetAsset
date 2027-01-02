@@ -1,5 +1,5 @@
 // ============================================================
-//  glTF / GLB に埋め込まれた画像の単体テスト (data URI、buffer view)
+//  モデルに埋め込まれた画像の単体テスト (glTF の data URI と buffer view、FBX の content)
 // ============================================================
 #include <doctest/doctest.h>
 #include "sunset/asset/AssetDatabase.h"
@@ -82,10 +82,32 @@ namespace
 		return glbContainer(gltf, bin);
 	}
 
+	// 手書きの ASCII FBX。画像 1 つにつき、それを使うテクスチャとマテリアルを 1 つずつ作る
+	struct FbxImage { std::string path, base64; };   // base64 が空なら埋め込まない
+
+	std::string fbxWithImages(const std::vector<FbxImage>& images)
+	{
+		std::string objects, connections;
+		for (size_t i = 0; i < images.size(); ++i) {
+			const std::string n = std::to_string(i), names = "\t\tFileName: \"C:\\work\\" + images[i].path + "\"\n\t\tRelativeFilename: \"" + images[i].path + "\"\n";
+			objects += "\tMaterial: 300" + n + ", \"Material::M" + n + "\", \"\" {\n\t\tShadingModel: \"phong\"\n\t\tProperties70:  {\n"
+			           "\t\t\tP: \"DiffuseColor\", \"Color\", \"\", \"A\",0.2,0.2,0.2\n\t\t}\n\t}\n";
+			objects += "\tTexture: 400" + n + ", \"Texture::T" + n + "\", \"\" {\n" + names + "\t}\n";
+			objects += "\tVideo: 500" + n + ", \"Video::V" + n + "\", \"Clip\" {\n" + names;
+			if (!images[i].base64.empty()) {
+				objects += "\t\tContent: , \"" + images[i].base64 + "\"\n";
+			}
+			objects += "\t}\n";
+			connections += "\tC: \"OP\",400" + n + ",300" + n + ", \"DiffuseColor\"\n\tC: \"OO\",500" + n + ",400" + n + "\n";
+		}
+		return "; FBX 7.4.0 project file\nFBXHeaderExtension:  {\n\tFBXVersion: 7400\n}\nObjects:  {\n" + objects + "}\nConnections:  {\n" + connections + "}\n";
+	}
+
 	struct Imported
 	{
 		Model                     model;
 		std::vector<EmbeddedFile> files;
+		std::vector<std::string>  refs;   // 別のファイル
 		Diagnostics               diag;
 	};
 
@@ -111,7 +133,7 @@ namespace
 		out.files = r->importer->embeddedFiles(r->source, fileDiag);
 		CHECK(fileDiag.errors.empty());
 		CHECK(fileDiag.warnings.empty());
-		CHECK(r->importer->referencedFiles(r->source, fileDiag).empty());   // 埋め込みは「別のファイル」に入らない
+		out.refs = r->importer->referencedFiles(r->source, fileDiag);
 		fs::remove_all(root);
 		fs::remove_all(cache);
 		return out;
@@ -127,6 +149,7 @@ TEST_CASE("埋め込まれた画像: data URI")
 {
 	const Json images = Json::array({ { { "name", "albedo" }, { "uri", std::string("data:image/png;base64,") + k_RedPngBase64 } } });
 	const Imported r = importBytes("plate.gltf", gltfWithImages(images).dump());
+	CHECK(r.refs.empty());
 	REQUIRE(r.files.size() == 1);
 	CHECK(r.files[0].name == "albedo.png");
 	CHECK(r.files[0].bytes == redPng());
@@ -149,6 +172,7 @@ TEST_CASE("埋め込まれた画像: GLB の buffer view。名前はファイル
 		{ { "name", "a:b?." }, { "mimeType", "image/png" } },
 	});
 	const Imported r = importBytes("hero.glb", makeGlb(images, { redPng(), redPng(), jpeg, redPng() }));
+	CHECK(r.refs.empty());
 	REQUIRE(r.files.size() == 4);
 	CHECK(r.files[0].name == "Face.png");
 	CHECK(r.files[1].name == "face-2.png");
@@ -216,4 +240,40 @@ TEST_CASE("GLB: メッシュをファイルの中のバイナリから読む")
 	REQUIRE(r.model.meshes.size() == 1);
 	CHECK(r.model.meshes[0].positions == std::vector<float>(positions, positions + 9));
 	CHECK(r.files.empty());
+}
+
+TEST_CASE("埋め込まれた画像: FBX。同じ画像を使うマテリアルは 1 つのファイルを共有する")
+{
+	const std::string tga = "AAACAAAAAAAAAAAAAQABACAo/wAA/w==";   // 1 × 1 の TGA (目印がないので名前で見分ける)
+	const Imported r = importBytes("hero.fbx", fbxWithImages({
+		{ "tex\\Face.png", k_RedPngBase64 }, { "tex\\Face.png", k_RedPngBase64 }, { "other\\face.PNG", k_RedPngBase64 },
+		{ "tex\\hair.tga", tga }, { "tex\\cloth.png", "" } }));
+	REQUIRE(r.files.size() == 3);
+	CHECK(r.files[0].name == "Face.png");
+	CHECK(r.files[0].bytes == redPng());
+	CHECK(r.files[1].name == "face-2.png");
+	CHECK(r.files[2].name == "hair.tga");
+	Texture t;
+	REQUIRE(decodeImage(r.files[2].bytes.data(), r.files[2].bytes.size(), t));
+	CHECK(t.width == 1);
+
+	CHECK(r.refs == std::vector<std::string>{ "tex/cloth.png" });   // 埋め込みは「別のファイル」に入らない
+	REQUIRE(r.model.slots.size() == 5);
+	const char* expected[] = { "Face.png", "Face.png", "face-2.png", "hair.tga", "tex/cloth.png" };
+	for (size_t i = 0; i < 5; ++i) {
+		CHECK(r.model.slots[i].baseColorTexture.path == expected[i]);
+		CHECK(r.model.slots[i].baseColorTexture.isEmbedded == (i < 4));
+		CHECK(r.model.slots[i].baseColor[0] == doctest::Approx(1.0f));   // テクスチャが色の代わりになる
+	}
+}
+
+TEST_CASE("埋め込まれた画像: FBX の使えない画像は警告し、テクスチャなしにする")
+{
+	const Imported r = importBytes("psd.fbx", fbxWithImages({ { "tex\\skin.psd", "OEJQUwABAAA=" } }));
+	CHECK(r.files.empty());
+	CHECK(r.refs.empty());
+	CHECK_FALSE(r.model.slots[0].baseColorTexture.used());
+	CHECK(hasWarning(r.diag, "skin"));
+	CHECK(hasWarning(r.diag, "PSD"));
+	CHECK(r.model.slots[0].baseColor[0] == doctest::Approx(0.2f));
 }

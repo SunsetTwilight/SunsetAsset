@@ -142,6 +142,8 @@ target_link_libraries(sasset_core
 add_library(sasset_model STATIC
     include/sunset/asset/model/Model.h
     include/sunset/asset/model/ModelImporter.h
+    src/model/EmbeddedImages.h
+    src/model/EmbeddedImages.cpp
     src/model/GltfImages.h
     src/model/GltfImages.cpp
     src/model/GltfImport.cpp
