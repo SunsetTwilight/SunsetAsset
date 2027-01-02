@@ -75,7 +75,14 @@ namespace Sunset::Asset
 
 		Json texJson(const TextureRef& t)
 		{
-			return t.used() ? Json { { "path", t.path }, { "uvSet", t.uvSet } } : Json(nullptr);
+			if (!t.used()) {
+				return nullptr;
+			}
+			Json j = { { "path", t.path }, { "uvSet", t.uvSet } };
+			if (t.isEmbedded) {
+				j["embedded"] = true;
+			}
+			return j;
 		}
 		TextureRef texFrom(const Json& j)
 		{
@@ -83,6 +90,7 @@ namespace Sunset::Asset
 			if (j.is_object()) {
 				t.path  = j.value("path", std::string());
 				t.uvSet = j.value("uvSet", 0);
+				t.isEmbedded = j.value("embedded", false);
 			}
 			return t;
 		}

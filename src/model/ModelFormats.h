@@ -6,6 +6,7 @@
 // ============================================================
 
 #include "sunset/asset/Common.h"
+#include "sunset/asset/Importer.h"
 #include "sunset/asset/model/Model.h"
 
 #include <filesystem>
@@ -23,4 +24,7 @@ namespace Sunset::Asset::Detail
 	std::vector<std::string> gltfReferencedFiles(const std::filesystem::path& file, Diagnostics& diag);
 	std::vector<std::string> ufbxReferencedFiles(const std::filesystem::path& file, Diagnostics& diag);
 	std::vector<std::string> mmdReferencedFiles(const std::filesystem::path& file, Diagnostics& diag);   // テクスチャ / スフィア / 個別のトゥーン
+
+	// 元のファイルに埋め込まれた画像 (取り込める種類だけ)。名前は importGltf の TextureRef::path と同じ
+	std::vector<EmbeddedFile> gltfEmbeddedFiles(const std::filesystem::path& file, Diagnostics& diag);
 } // namespace Sunset::Asset::Detail

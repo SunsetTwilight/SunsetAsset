@@ -74,8 +74,9 @@ namespace Sunset::Asset
 
 	struct TextureRef
 	{
-		std::string path;   // 元のファイルからの相対パス (区切りは "/")。埋め込みや不明なら空
+		std::string path;   // 元のファイルからの相対パス (区切りは "/")。不明なら空
 		int32_t     uvSet = 0;
+		bool        isEmbedded = false;   // モデルに埋め込まれた画像。path は Importer::embeddedFiles の name
 		bool used() const { return !path.empty(); }
 	};
 

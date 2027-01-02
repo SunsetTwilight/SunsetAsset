@@ -27,6 +27,13 @@ namespace Sunset::Asset
 		Json                  settings;   // 既定値に .meta の settings を重ねたもの
 	};
 
+	// 元のファイルに埋め込まれたファイル (glTF / GLB の画像など)
+	struct EmbeddedFile
+	{
+		std::string name;    // 拡張子つきのファイル名 (UTF-8)。フォルダを含まず、1 つの元のファイルの中では重ならない
+		std::string bytes;
+	};
+
 	class Importer
 	{
 	public:
@@ -43,6 +50,10 @@ namespace Sunset::Asset
 		// 元のファイルが参照しているファイル (モデルのテクスチャなど)。元のファイルからの相対パス (区切りは "/")。
 		// プロジェクトに取り込むとき、一緒にコピーするために使う
 		virtual std::vector<std::string> referencedFiles(const std::filesystem::path& /*source*/, Diagnostics& /*diag*/) const { return {}; }
+
+		// 元のファイルに埋め込まれたファイル。使う側が書き出して、別のアセットとして取り込むために使う。
+		// 取り込めない種類のものは含めない (その警告は import が出す)
+		virtual std::vector<EmbeddedFile> embeddedFiles(const std::filesystem::path& /*source*/, Diagnostics& /*diag*/) const { return {}; }
 	};
 
 	class ImporterRegistry

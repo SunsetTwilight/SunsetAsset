@@ -52,7 +52,7 @@ namespace Sunset::Asset
 		public:
 			std::string_view         name() const override { return "model"; }
 			std::vector<std::string> extensions() const override { return { ".fbx", ".obj", ".gltf", ".glb", ".pmx", ".pmd" }; }
-			uint32_t                 version() const override { return 2; }   // 2: extras (形式に固有の情報)、PMX / PMD
+			uint32_t                 version() const override { return 3; }   // 2: extras (形式に固有の情報)、PMX / PMD。3: glTF に埋め込まれた画像
 			Json defaultSettings() const override { return { { "scale", 1.0 }, { "generateTangents", true } }; }
 
 			bool import(const ImportContext& ctx, ArtifactWriter& out, Diagnostics& diag) const override
@@ -84,6 +84,11 @@ namespace Sunset::Asset
 					return Detail::mmdReferencedFiles(source, diag);
 				}
 				return isGltf(source) ? Detail::gltfReferencedFiles(source, diag) : Detail::ufbxReferencedFiles(source, diag);
+			}
+
+			std::vector<EmbeddedFile> embeddedFiles(const std::filesystem::path& source, Diagnostics& diag) const override
+			{
+				return isGltf(source) ? Detail::gltfEmbeddedFiles(source, diag) : std::vector<EmbeddedFile>();
 			}
 		};
 	} // namespace

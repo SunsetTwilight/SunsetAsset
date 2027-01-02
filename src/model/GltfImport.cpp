@@ -5,8 +5,9 @@
 //  メッシュの primitive をつなげて 1 つのメッシュにし、primitive ごとにサブメッシュを作る (スロット = マテリアルの番号)。
 //  ファイルは自前の読み込み (UTF-8 のパス) で cgltf に渡す (Windows の日本語のパスのため)。
 // ============================================================
-#include "ModelFormats.h"
+#include "GltfImages.h"
 #include "MeshBuilder.h"
+#include "ModelFormats.h"
 #include "sunset/asset/Text.h"
 
 #include <cgltf.h>
@@ -61,30 +62,28 @@ namespace Sunset::Asset::Detail
 
 		struct Scope
 		{
+			std::string bytes;   // ファイルの中身。GLB のバッファはこの中を指すので、data を使う間は残す
 			cgltf_data* data = nullptr;
 			~Scope() { if (data) { cgltf_free(data); } }
 		};
 
-		std::string imageUri(const cgltf_texture_view& v)
-		{
-			if (!v.texture || !v.texture->image || !v.texture->image->uri) {
-				return {};
-			}
-			std::string uri = v.texture->image->uri;
-			if (uri.rfind("data:", 0) == 0) {
-				return {};   // 埋め込み (今は扱わない)
-			}
-			std::vector<char> buf(uri.begin(), uri.end());
-			buf.push_back('\0');
-			cgltf_decode_uri(buf.data());
-			return std::string(buf.data());
-		}
-
-		TextureRef texRef(const cgltf_texture_view& v)
+		// embedded は gltfEmbeddedImages の結果 (d.images と同じ並び)
+		TextureRef texRef(const cgltf_data& d, const std::vector<EmbeddedFile>& embedded, const cgltf_texture_view& v)
 		{
 			TextureRef t;
-			t.path  = imageUri(v);
 			t.uvSet = v.texcoord;
+			const cgltf_image* image = gltfTextureImage(v);
+			if (!image) {
+				return t;
+			}
+			if (const std::string& name = embedded[static_cast<size_t>(image - d.images)].name; !name.empty()) {
+				t.path       = name;
+				t.isEmbedded = true;
+			} else if (!image->buffer_view && image->uri && std::strncmp(image->uri, "data:", 5) != 0) {
+				std::vector<char> buf(image->uri, image->uri + std::strlen(image->uri) + 1);
+				cgltf_decode_uri(buf.data());
+				t.path = buf.data();
+			}
 			return t;
 		}
 
@@ -130,11 +129,10 @@ namespace Sunset::Asset::Detail
 			std::memset(&options, 0, sizeof(options));
 			options.file.read    = readCallback;
 			options.file.release = releaseCallback;
-			std::string bytes;
-			if (!readFile(file, bytes)) {
+			if (!readFile(file, scope.bytes)) {
 				return diag.error(assetText(Msg::ReadFailed)), false;
 			}
-			cgltf_result r = cgltf_parse(&options, bytes.data(), bytes.size(), &scope.data);
+			cgltf_result r = cgltf_parse(&options, scope.bytes.data(), scope.bytes.size(), &scope.data);
 			if (r != cgltf_result_success) {
 				return diag.error(std::string("glTF: ") + resultText(r)), false;
 			}
@@ -160,6 +158,9 @@ namespace Sunset::Asset::Detail
 		const cgltf_data* d = scope.data;
 		Model model;
 
+		const std::vector<EmbeddedFile> embedded = gltfEmbeddedImages(*d, diag);
+		auto tex = [&](const cgltf_texture_view& v) { return texRef(*d, embedded, v); };
+
 		// ---- スロット (マテリアル)。マテリアルのない primitive 用に、最後に既定のスロットを足すことがある ----
 		for (cgltf_size i = 0; i < d->materials_count; ++i) {
 			const cgltf_material& m = d->materials[i];
@@ -170,13 +171,13 @@ namespace Sunset::Asset::Detail
 				s.baseColor = { p.base_color_factor[0], p.base_color_factor[1], p.base_color_factor[2], p.base_color_factor[3] };
 				s.metallic  = p.metallic_factor;
 				s.roughness = p.roughness_factor;
-				s.baseColorTexture         = texRef(p.base_color_texture);
-				s.metallicRoughnessTexture = texRef(p.metallic_roughness_texture);
+				s.baseColorTexture         = tex(p.base_color_texture);
+				s.metallicRoughnessTexture = tex(p.metallic_roughness_texture);
 			}
 			s.emissive         = { m.emissive_factor[0], m.emissive_factor[1], m.emissive_factor[2] };
-			s.normalTexture    = texRef(m.normal_texture);
-			s.occlusionTexture = texRef(m.occlusion_texture);
-			s.emissiveTexture  = texRef(m.emissive_texture);
+			s.normalTexture    = tex(m.normal_texture);
+			s.occlusionTexture = tex(m.occlusion_texture);
+			s.emissiveTexture  = tex(m.emissive_texture);
 			s.alphaMode   = m.alpha_mode == cgltf_alpha_mode_mask ? AlphaMode::Mask : m.alpha_mode == cgltf_alpha_mode_blend ? AlphaMode::Blend : AlphaMode::Opaque;
 			s.alphaCutoff = m.alpha_cutoff;
 			s.doubleSided = m.double_sided;
@@ -370,8 +371,7 @@ namespace Sunset::Asset::Detail
 		std::memset(&options, 0, sizeof(options));
 		options.file.read    = readCallback;
 		options.file.release = releaseCallback;
-		std::string bytes;
-		if (!readFile(file, bytes) || cgltf_parse(&options, bytes.data(), bytes.size(), &scope.data) != cgltf_result_success) {
+		if (!readFile(file, scope.bytes) || cgltf_parse(&options, scope.bytes.data(), scope.bytes.size(), &scope.data) != cgltf_result_success) {
 			return diag.error(assetText(Msg::GltfReadFailed)), out;
 		}
 		auto add = [&](const char* uri) {
@@ -382,6 +382,19 @@ namespace Sunset::Asset::Detail
 		};
 		for (cgltf_size i = 0; i < scope.data->buffers_count; ++i) { add(scope.data->buffers[i].uri); }
 		for (cgltf_size i = 0; i < scope.data->images_count; ++i)  { add(scope.data->images[i].uri); }
+		return out;
+	}
+
+	std::vector<EmbeddedFile> gltfEmbeddedFiles(const fs::path& file, Diagnostics& diag)
+	{
+		Scope scope;
+		cgltf_options options;
+		if (!parse(file, scope, options, diag)) {
+			return {};
+		}
+		Diagnostics skipped;   // 読めない画像の警告は importGltf が出している
+		std::vector<EmbeddedFile> out = gltfEmbeddedImages(*scope.data, skipped);
+		std::erase_if(out, [](const EmbeddedFile& f) { return f.name.empty(); });
 		return out;
 	}
 } // namespace Sunset::Asset::Detail

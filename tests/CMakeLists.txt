@@ -22,6 +22,7 @@ add_executable(sasset_tests
     test_guid.cpp
     test_core.cpp
     test_model.cpp
+    test_embedded.cpp
     test_texture.cpp
     test_mmd.cpp
 )

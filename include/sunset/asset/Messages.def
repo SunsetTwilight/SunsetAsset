@@ -58,6 +58,11 @@ SASSET_MESSAGE(SkipNotTriangles,    "三角形でない primitive は飛ばし�
 SASSET_MESSAGE(SkipNoPosition,      "位置のない primitive は飛ばします", "Skipped a primitive without positions")
 SASSET_MESSAGE(NoNormals,           "法線がない primitive があります (0 のまま。モデルを書き出すときに法線を付けてください)", "A primitive has no normals (left as 0; include normals when you export the model)")
 
+// ---- 埋め込まれた画像 ----
+SASSET_MESSAGE(EmbeddedImageSkipped, "埋め込まれた画像 {} を使えません: {}", "Could not use the embedded image {}: {}")
+SASSET_MESSAGE(EmbeddedImageBroken,  "データがないか、壊れています", "the data is missing or corrupted")
+SASSET_MESSAGE(EmbeddedImageType,    "扱えない種類です ({})。PNG か JPEG で書き出してください", "unsupported type ({}); export it as PNG or JPEG")
+
 // ---- モデル ----
 SASSET_MESSAGE(NoMesh,              "メッシュがありません", "There is no mesh")
 SASSET_MESSAGE(NotModelCache,       "モデルのキャッシュではありません ({})", "Not a model cache ({})")

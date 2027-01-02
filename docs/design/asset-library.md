@@ -142,9 +142,10 @@ mip の生成と圧縮 (BC7 など) は後の段階。HDR (`.hdr` / `.exr`) も�
 | 共通 | 骨の重みは大きい 4 つを残して合計 1 に。接線は UV0 があれば作る (三角形ごとに足して法線に直交させる。MikkTSpace ではない)。境界の箱 (メッシュごと、モデル全体) |
 | 設定 | model: `scale` (1.0)、`generateTangents` (true)。texture: `srgb` (true) |
 | 参照するファイル | `Importer::referencedFiles` (テクスチャ、glTF の .bin、OBJ の .mtl)。Studio がプロジェクトに取り込むとき、一緒にコピーする |
+| 埋め込まれた画像 | `Importer::embeddedFiles` (glTF の data URI と buffer view)。種類は先頭のバイトで見分け、PNG / JPEG だけを返す。名前は画像の名前から作り (使えない文字は `_`、重なれば `-2`)、スロットの `TextureRef` は `isEmbedded` とその名前を持つ。Studio がファイルに書き出して、ふつうのテクスチャのアセットにする。使えない画像 (WebP / KTX2、壊れたデータ) は取り込みで警告する |
 | 取得 | ufbx はアーカイブがテストデータ入りで CMake の展開に失敗するので、タグの `ufbx.h` / `ufbx.c` を SHA256 付きで個別に取得する |
 | テスト | glTF (テストの中で書く: 2 つの primitive、2 つのマテリアル、スキン、モーフ、ノードの階層、`scale`)、FBX (手書きの ASCII: cm → m、マテリアル)、OBJ、壊れたファイル、TGA |
-| 未対応 | 埋め込みのテクスチャ (glTF の data URI / bufferView、FBX の content)、glTF の疎な accessor の確認、MikkTSpace の接線、テクスチャの mip / 圧縮 / HDR |
+| 未対応 | FBX に埋め込まれたテクスチャ (content)、WebP / KTX2 の画像、glTF の疎な accessor の確認、MikkTSpace の接線、テクスチャの mip / 圧縮 / HDR |
 
 ## S4 の実装 (PMX / PMD)
 
